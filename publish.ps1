@@ -32,8 +32,8 @@ try {
     Get-ChildItem $out -Filter '*.xml' | Remove-Item -Force
 
     $src = Join-Path $out 'StardewDashboard.exe'
-    $dst = Join-Path $out '星露谷存档仪表盘.exe'
-    Rename-Item $src '星露谷存档仪表盘.exe'
+    $dst = Join-Path $out '星露谷存档仪表盘-by天天.exe'
+    Rename-Item $src '星露谷存档仪表盘-by天天.exe'
 
     $size = [math]::Round((Get-Item $dst).Length / 1MB, 1)
     Write-Output "已生成: $dst ($size MB)"

@@ -122,7 +122,7 @@ export default function App() {
           </button>
 
           <div className="topbar-title">
-            <h1>星露谷存档仪表盘</h1>
+            <h1>星露谷存档仪表盘-by天天</h1>
           </div>
 
           <button type="button" className="btn small" onClick={() => void refresh()}>
