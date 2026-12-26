@@ -12,6 +12,8 @@ public sealed class ChestItemDto
     public int ParentSheetIndex { get; set; } = -1;
     public int MenuIndex { get; set; } = -1;
     public bool BigCraftable { get; set; }
+    public string Preserve { get; set; } = string.Empty;
+    public int PreservedParentSheetIndex { get; set; } = -1;
 }
 
 public sealed class ChestDto
@@ -36,6 +38,8 @@ public sealed class InventoryItemDto
     public int Stack { get; set; } = 1;
     public int Quality { get; set; }
     public bool BigCraftable { get; set; }
+    public string Preserve { get; set; } = string.Empty;
+    public int PreservedParentSheetIndex { get; set; } = -1;
 }
 
 public sealed class InventoryDto
@@ -121,6 +125,8 @@ public static class SaveInspector
                         ParentSheetIndex = ParseInt((string?)item.Element("parentSheetIndex"), -1),
                         MenuIndex = ParseInt((string?)item.Element("indexOfMenuItemView"), -1),
                         BigCraftable = string.Equals((string?)item.Element("bigCraftable"), "true", StringComparison.OrdinalIgnoreCase),
+                        Preserve = (string?)item.Element("preserve") ?? string.Empty,
+                        PreservedParentSheetIndex = ParseInt((string?)item.Element("preservedParentSheetIndex"), -1),
                     });
                 }
             }
@@ -168,6 +174,8 @@ public static class SaveInspector
                 Stack = Math.Max(1, ParseInt((string?)item.Element("stack"), 1)),
                 Quality = ParseInt((string?)item.Element("quality")),
                 BigCraftable = string.Equals((string?)item.Element("bigCraftable"), "true", StringComparison.OrdinalIgnoreCase),
+                Preserve = (string?)item.Element("preserve") ?? string.Empty,
+                PreservedParentSheetIndex = ParseInt((string?)item.Element("preservedParentSheetIndex"), -1),
             });
         }
 

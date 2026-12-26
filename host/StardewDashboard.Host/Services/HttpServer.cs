@@ -224,6 +224,14 @@ public sealed class HttpServer : IDisposable
                 await HandleAssetListAsync(request, response).ConfigureAwait(false);
                 return false;
 
+            case "mods":
+                await HandleModItemsAsync(response).ConfigureAwait(false);
+                return false;
+
+            case "modasset":
+                await HandleModAssetAsync(request, response).ConfigureAwait(false);
+                return false;
+
             case "events":
                 await HandleEventsAsync(response, token).ConfigureAwait(false);
                 return true;
@@ -573,6 +581,58 @@ public sealed class HttpServer : IDisposable
         response.ContentType = "application/octet-stream";
         response.ContentLength64 = bytes.Length;
         await response.OutputStream.WriteAsync(bytes).ConfigureAwait(false);
+    }
+
+    private async Task HandleModItemsAsync(HttpListenerResponse response)
+    {
+        try
+        {
+            var items = await Task.Run(() => ModItemIndex.GetItems(_game)).ConfigureAwait(false);
+            await WriteJsonAsync(response, new { available = items.Count > 0, items }).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            await WriteErrorAsync(response, 500, $"读取模组物品失败：{ex.Message}").ConfigureAwait(false);
+        }
+    }
+
+    private async Task HandleModAssetAsync(HttpListenerRequest request, HttpListenerResponse response)
+    {
+        var path = request.QueryString["path"];
+        if (_game is null || string.IsNullOrWhiteSpace(path))
+        {
+            await WriteErrorAsync(response, 404, "mod asset not available").ConfigureAwait(false);
+            return;
+        }
+
+        var ext = Path.GetExtension(path);
+        if (!ext.Equals(".png", StringComparison.OrdinalIgnoreCase) &&
+            !ext.Equals(".jpg", StringComparison.OrdinalIgnoreCase) &&
+            !ext.Equals(".jpeg", StringComparison.OrdinalIgnoreCase))
+        {
+            await WriteErrorAsync(response, 400, "only image assets are served").ConfigureAwait(false);
+            return;
+        }
+
+        string full;
+        try
+        {
+            full = Path.GetFullPath(path);
+        }
+        catch
+        {
+            await WriteErrorAsync(response, 400, "invalid path").ConfigureAwait(false);
+            return;
+        }
+
+        if (!ModItemIndex.IsUnderMods(_game, full) || !File.Exists(full))
+        {
+            await WriteErrorAsync(response, 404, "mod asset not found").ConfigureAwait(false);
+            return;
+        }
+
+        var bytes = await File.ReadAllBytesAsync(full).ConfigureAwait(false);
+        await WriteStaticAsync(response, full, bytes).ConfigureAwait(false);
     }
 
     private async Task HandleAssetListAsync(HttpListenerRequest request, HttpListenerResponse response)

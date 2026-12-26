@@ -1,10 +1,30 @@
-import { useEffect, useState } from 'react';
-import { fetchInventory, type InventoryResponse } from '../api/client';
-import { loadItemNames, translateItemName } from '../lib/itemNames';
+import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { fetchInventory, type InventoryResponse, type ModItemDto } from '../api/client';
+import { resolveItemDisplay } from '../lib/itemDisplay';
+import { loadItemNames } from '../lib/itemNames';
+import { loadModItemsLower } from '../lib/modItems';
 import { ItemIcon } from './ItemIcon';
+import { ItemTooltip, type TooltipState } from './ItemTooltip';
 
 interface PlayerInventoryProps {
   saveId: string;
+}
+
+interface DisplaySlot {
+  type: string;
+  name: string;
+  nameEn: string;
+  itemId: string;
+  parentSheetIndex: number;
+  menuIndex: number;
+  stack: number;
+  quality: number;
+  bigCraftable: boolean;
+  preserve: string;
+  preservedParentSheetIndex: number;
+  description: string;
+  modItem: ModItemDto | null;
 }
 
 const QUALITY_CLASS: Record<number, string> = {
@@ -18,7 +38,9 @@ export function PlayerInventory({ saveId }: PlayerInventoryProps) {
   const [open, setOpen] = useState(false);
   const [data, setData] = useState<InventoryResponse | null>(null);
   const [names, setNames] = useState<Record<string, string>>({});
+  const [modItems, setModItems] = useState<Map<string, ModItemDto> | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [tooltip, setTooltip] = useState<TooltipState | null>(null);
 
   useEffect(() => {
     setOpen(false);
@@ -36,6 +58,12 @@ export function PlayerInventory({ saveId }: PlayerInventoryProps) {
     void loadItemNames().then((dict) => {
       if (!cancelled) {
         setNames(dict);
+      }
+    });
+
+    void loadModItemsLower().then((map) => {
+      if (!cancelled) {
+        setModItems(map);
       }
     });
 
@@ -58,11 +86,13 @@ export function PlayerInventory({ saveId }: PlayerInventoryProps) {
 
   useEffect(() => {
     if (!open) {
+      setTooltip(null);
       return;
     }
 
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') {
+        setTooltip(null);
         setOpen(false);
       }
     };
@@ -71,75 +101,140 @@ export function PlayerInventory({ saveId }: PlayerInventoryProps) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open]);
 
-  const filled = data ? data.slots.filter((slot) => slot !== null).length : 0;
+  const slots = useMemo<Array<DisplaySlot | null>>(() => {
+    if (!data) {
+      return [];
+    }
+    return data.slots.map((slot) => {
+      if (!slot) {
+        return null;
+      }
+      const resolved = resolveItemDisplay(
+        {
+          name: slot.name,
+          type: slot.type,
+          itemId: slot.itemId,
+          parentSheetIndex: slot.parentSheetIndex,
+          bigCraftable: slot.bigCraftable,
+          preserve: slot.preserve,
+          preservedParentSheetIndex: slot.preservedParentSheetIndex,
+        },
+        names,
+        modItems,
+      );
+      return {
+        type: slot.type,
+        name: resolved.name,
+        nameEn: slot.name,
+        itemId: slot.itemId,
+        parentSheetIndex: slot.parentSheetIndex,
+        menuIndex: slot.menuIndex,
+        stack: slot.stack,
+        quality: slot.quality,
+        bigCraftable: slot.bigCraftable,
+        preserve: slot.preserve,
+        preservedParentSheetIndex: slot.preservedParentSheetIndex,
+        description: resolved.description,
+        modItem: resolved.modItem,
+      };
+    });
+  }, [data, names, modItems]);
+
+  const filled = slots.filter((slot) => slot !== null).length;
+
+  const handleHover = (item: DisplaySlot, x: number, y: number): void => {
+    setTooltip({
+      item: {
+        name: item.name,
+        nameEn: item.nameEn,
+        description: item.description,
+        stack: item.stack,
+        quality: item.quality,
+      },
+      x,
+      y,
+    });
+  };
 
   return (
     <div className="inventory-block">
       <button
         type="button"
         className={`btn inventory-toggle${open ? ' active' : ''}`}
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          setTooltip(null);
+          setOpen(true);
+        }}
       >
         查看玩家物品栏
       </button>
 
-      {open ? (
-        <div className="modal-backdrop" onClick={() => setOpen(false)}>
-          <div
-            className="modal inventory-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-label="玩家物品栏"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="modal-head">
-              <div>
-                <h3 className="modal-title">玩家物品栏</h3>
-                <span className="modal-sub">
-                  {data ? `${filled} / ${data.slots.length} 格已使用 · 按游戏内顺序排列` : '读取中…'}
-                </span>
-              </div>
-              <button
-                type="button"
-                className="modal-close-x"
-                onClick={() => setOpen(false)}
-                aria-label="关闭物品栏"
-                title="关闭（Esc）"
+      {open
+        ? createPortal(
+            <div className="modal-backdrop" onClick={() => setOpen(false)}>
+              <div
+                className="modal inventory-modal"
+                role="dialog"
+                aria-modal="true"
+                aria-label="玩家物品栏"
+                onClick={(event) => event.stopPropagation()}
               >
-                ×
-              </button>
-            </div>
-
-            {error ? <div className="error-box">{error}</div> : null}
-            {!data && !error ? <p className="hint">正在读取物品栏…</p> : null}
-            {data ? (
-              <div className="inventory-grid">
-                {data.slots.map((slot, index) => (
-                  <div
-                    key={index}
-                    className={`inventory-slot${slot ? ' filled' : ''}`}
-                    title={
-                      slot
-                        ? `${translateItemName(slot.name, names)} ×${slot.stack}`
-                        : `空槽位 #${index + 1}`
-                    }
-                  >
-                    {slot ? (
-                      <>
-                        <ItemIcon item={slot} />
-                        {slot.quality > 0 ? (
-                          <span className={`quality-star ${QUALITY_CLASS[slot.quality] ?? 'q1'}`}>★</span>
-                        ) : null}
-                        {slot.stack > 1 ? <span className="slot-count">{slot.stack}</span> : null}
-                      </>
-                    ) : null}
+                <div className="modal-head">
+                  <div>
+                    <h3 className="modal-title">玩家物品栏</h3>
+                    <span className="modal-sub">
+                      {data ? `${filled} / ${slots.length} 格已使用 · 按游戏内顺序排列` : '读取中…'}
+                    </span>
                   </div>
-                ))}
+                  <button
+                    type="button"
+                    className="modal-close-x"
+                    onClick={() => setOpen(false)}
+                    aria-label="关闭物品栏"
+                    title="关闭（Esc）"
+                  >
+                    ×
+                  </button>
+                </div>
+
+                {error ? <div className="error-box">{error}</div> : null}
+                {!data && !error ? <p className="hint">正在读取物品栏…</p> : null}
+                {data ? (
+                  <div className="inventory-grid">
+                    {slots.map((slot, index) => (
+                      <div
+                        key={index}
+                        className={`inventory-slot${slot ? ' filled' : ''}`}
+                        onMouseEnter={
+                          slot ? (event) => handleHover(slot, event.clientX, event.clientY) : undefined
+                        }
+                        onMouseMove={
+                          slot ? (event) => handleHover(slot, event.clientX, event.clientY) : undefined
+                        }
+                        onMouseLeave={() => setTooltip(null)}
+                      >
+                        {slot ? (
+                          <>
+                            <ItemIcon item={slot} modItem={slot.modItem} />
+                            {slot.quality > 0 ? (
+                              <span className={`quality-star ${QUALITY_CLASS[slot.quality] ?? 'q1'}`}>
+                                ★
+                              </span>
+                            ) : null}
+                            {slot.stack > 1 ? <span className="slot-count">{slot.stack}</span> : null}
+                          </>
+                        ) : null}
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
               </div>
-            ) : null}
-          </div>
-        </div>
-      ) : null}
+            </div>,
+            document.body,
+          )
+        : null}
+
+      <ItemTooltip tooltip={tooltip} />
     </div>
   );
 }

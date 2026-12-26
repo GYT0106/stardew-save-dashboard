@@ -2,6 +2,8 @@ import type { FarmBuildingDto } from '../api/client';
 import type { FarmMapInfo } from '../lib/farmMaps';
 import { TerrainMap } from './TerrainMap';
 
+const EMPTY_BUILDINGS: FarmBuildingDto[] = [];
+
 export interface MapChest {
   key: string;
   index: number;
@@ -115,7 +117,7 @@ export function LocationMap({
   selectedKey,
   onSelect,
   farmMap,
-  buildings = [],
+  buildings = EMPTY_BUILDINGS,
   houseUpgradeLevel = 0,
   interiorMapName,
   compact = false,

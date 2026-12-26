@@ -1,6 +1,23 @@
 import { useEffect, useRef } from 'react';
-import type { InventoryItemDto } from '../api/client';
+import { modAssetUrl, type InventoryItemDto, type ModItemDto } from '../api/client';
 import { loadTexture } from '../lib/xnb';
+
+const modImageCache = new Map<string, Promise<HTMLImageElement>>();
+
+function loadModImage(path: string): Promise<HTMLImageElement> {
+  let promise = modImageCache.get(path);
+  if (!promise) {
+    promise = new Promise<HTMLImageElement>((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error(`模组贴图加载失败：${path}`));
+      img.src = modAssetUrl(path);
+    });
+    promise.catch(() => modImageCache.delete(path));
+    modImageCache.set(path, promise);
+  }
+  return promise;
+}
 
 interface IconSpec {
   sheet: string;
@@ -91,19 +108,68 @@ function iconSpec(item: InventoryItemDto): IconSpec | null {
 
 interface ItemIconProps {
   item: InventoryItemDto;
+  modItem?: ModItemDto | null;
 }
 
-export function ItemIcon({ item }: ItemIconProps) {
+export function ItemIcon({ item, modItem }: ItemIconProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
-    const spec = iconSpec(item);
     const canvas = canvasRef.current;
-    if (!spec || !canvas) {
+    if (!canvas) {
       return;
     }
 
     let cancelled = false;
+
+    // 模组物品：使用模组自带贴图与 SpriteIndex 绘制
+    if (modItem) {
+      const texture = modItem.texture;
+      if (!texture) {
+        const ctx = canvas.getContext('2d');
+        ctx?.clearRect(0, 0, canvas.width, canvas.height);
+        return;
+      }
+
+      void loadModImage(texture)
+        .then((img) => {
+          if (cancelled || !canvas) {
+            return;
+          }
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            return;
+          }
+          ctx.imageSmoothingEnabled = false;
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+          const cellH = modItem.bigCraftable ? 32 : 16;
+          const cols = Math.max(1, Math.floor(img.width / 16));
+          const index = Math.max(0, modItem.spriteIndex);
+          const sx = (index % cols) * 16;
+          const sy = Math.floor(index / cols) * cellH;
+          if (sx + 16 > img.width || sy + cellH > img.height) {
+            return;
+          }
+          if (modItem.bigCraftable) {
+            ctx.drawImage(img, sx, sy, 16, cellH, 16, 0, 32, 64);
+          } else {
+            ctx.drawImage(img, sx, sy, 16, 16, 0, 0, canvas.width, canvas.height);
+          }
+        })
+        .catch(() => {
+          // 贴图缺失时保持空槽
+        });
+
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const spec = iconSpec(item);
+    if (!spec) {
+      return;
+    }
 
     void loadTexture(spec.sheet)
       .then((texture) => {
@@ -150,7 +216,7 @@ export function ItemIcon({ item }: ItemIconProps) {
     return () => {
       cancelled = true;
     };
-  }, [item]);
+  }, [item, modItem]);
 
   return <canvas ref={canvasRef} width={64} height={64} className="item-icon" />;
 }

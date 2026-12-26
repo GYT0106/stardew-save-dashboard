@@ -21,8 +21,11 @@ interface TerrainMapProps {
 
 const VIEWPORT = {
   normal: { w: 640, h: 480 },
-  compact: { w: 420, h: 320 },
+  compact: { w: 420, h: 300 },
 };
+
+// 稳定引用：避免每次渲染生成新数组导致地形重复加载、视角被重置（室内地图无法缩放）
+const EMPTY_BUILDINGS: FarmBuildingDto[] = [];
 
 interface ViewState {
   scale: number;
@@ -65,7 +68,7 @@ function fitView(baseW: number, baseH: number, vw: number, vh: number): ViewStat
 export function TerrainMap({
   mapName,
   kind,
-  buildings = [],
+  buildings = EMPTY_BUILDINGS,
   houseUpgradeLevel = 0,
   chests,
   selectedKey,

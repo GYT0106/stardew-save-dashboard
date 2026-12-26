@@ -45,6 +45,8 @@ export interface ChestItemDto {
   parentSheetIndex: number;
   menuIndex: number;
   bigCraftable: boolean;
+  preserve: string;
+  preservedParentSheetIndex: number;
 }
 
 export interface ChestDto {
@@ -98,6 +100,25 @@ export interface InventoryItemDto {
   stack: number;
   quality: number;
   bigCraftable: boolean;
+  preserve: string;
+  preservedParentSheetIndex: number;
+}
+
+export interface ModItemDto {
+  name: string;
+  description: string;
+  texture: string | null;
+  spriteIndex: number;
+  bigCraftable: boolean;
+}
+
+export interface ModItemsResponse {
+  available: boolean;
+  items: Record<string, ModItemDto>;
+}
+
+export function modAssetUrl(path: string): string {
+  return `/api/modasset?path=${encodeURIComponent(path)}`;
 }
 
 export interface InventoryResponse {
@@ -182,6 +203,14 @@ export async function fetchInventory(id: string): Promise<InventoryResponse> {
     throw new Error(`读取物品栏失败：${res.status}`);
   }
   return (await res.json()) as InventoryResponse;
+}
+
+export async function fetchModItems(): Promise<ModItemsResponse> {
+  const res = await fetch('/api/mods/items');
+  if (!res.ok) {
+    return { available: false, items: {} };
+  }
+  return (await res.json()) as ModItemsResponse;
 }
 
 export async function fetchFarmInfo(id: string): Promise<FarmInfoResponse> {

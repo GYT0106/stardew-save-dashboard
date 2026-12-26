@@ -1,9 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
-import { fetchChests, fetchFarmInfo, type ChestDto, type FarmBuildingDto } from '../api/client';
+import { createPortal } from 'react-dom';
+import { fetchChests, fetchFarmInfo, type ChestDto, type FarmBuildingDto, type ModItemDto } from '../api/client';
 import { farmMapFor } from '../lib/farmMaps';
-import { loadItemNames, translateItemDescription, translateItemName } from '../lib/itemNames';
+import { resolveItemDisplay } from '../lib/itemDisplay';
+import { loadItemNames } from '../lib/itemNames';
 import { locationLabel } from '../lib/locations';
+import { loadModItemsLower } from '../lib/modItems';
 import { ItemIcon } from './ItemIcon';
+import { ItemTooltip, type TooltipItem, type TooltipState } from './ItemTooltip';
 import { LocationMap, type MapChest } from './LocationMap';
 import { Panel } from './Panel';
 
@@ -23,7 +27,10 @@ interface DisplayItem {
   stack: number;
   quality: number;
   bigCraftable: boolean;
+  preserve: string;
+  preservedParentSheetIndex: number;
   description: string;
+  modItem: ModItemDto | null;
 }
 
 interface DisplayChest {
@@ -55,13 +62,6 @@ const QUALITY_CLASS: Record<number, string> = {
   2: 'q2',
   3: 'q3',
   4: 'q4',
-};
-
-const QUALITY_LABEL: Record<number, string> = {
-  1: '银星',
-  2: '金星',
-  3: '铱星',
-  4: '铱星',
 };
 
 const CHEST_SLOT_COUNT = 36;
@@ -96,6 +96,16 @@ function toMapChests(chests: DisplayChest[]): MapChest[] {
   }));
 }
 
+function toTooltipItem(item: DisplayItem): TooltipItem {
+  return {
+    name: item.name,
+    nameEn: item.nameEn,
+    description: item.description,
+    stack: item.stack,
+    quality: item.quality,
+  };
+}
+
 function ItemSlot({
   item,
   highlight,
@@ -118,7 +128,7 @@ function ItemSlot({
       onMouseMove={(event) => onHover?.(item, event.clientX, event.clientY)}
       onMouseLeave={() => onLeave?.()}
     >
-      <ItemIcon item={item} />
+      <ItemIcon item={item} modItem={item.modItem} />
       {item.quality > 0 ? (
         <span className={`quality-star ${QUALITY_CLASS[item.quality] ?? 'q1'}`}>★</span>
       ) : null}
@@ -130,13 +140,20 @@ function ItemSlot({
 export function ChestPanel({ saveId, whichFarm, houseUpgradeLevel = 0 }: ChestPanelProps) {
   const [chests, setChests] = useState<ChestDto[] | null>(null);
   const [names, setNames] = useState<Record<string, string>>({});
+  const [modItems, setModItems] = useState<Map<string, ModItemDto> | null>(null);
   const [buildings, setBuildings] = useState<FarmBuildingDto[]>([]);
   const [interiorMaps, setInteriorMaps] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [view, setView] = useState<'map' | 'list'>('list');
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
-  const [tooltip, setTooltip] = useState<{ item: DisplayItem; x: number; y: number } | null>(null);
+  const [tooltip, setTooltip] = useState<TooltipState | null>(null);
+
+  useEffect(() => {
+    if (!selectedKey) {
+      setTooltip(null);
+    }
+  }, [selectedKey]);
 
   useEffect(() => {
     let cancelled = false;
@@ -149,6 +166,12 @@ export function ChestPanel({ saveId, whichFarm, houseUpgradeLevel = 0 }: ChestPa
     void loadItemNames().then((dict) => {
       if (!cancelled) {
         setNames(dict);
+      }
+    });
+
+    void loadModItemsLower().then((map) => {
+      if (!cancelled) {
+        setModItems(map);
       }
     });
 
@@ -199,21 +222,39 @@ export function ChestPanel({ saveId, whichFarm, houseUpgradeLevel = 0 }: ChestPa
       locationLabel: locationLabel(chest.location || chest.locationType),
       tileX: chest.tileX,
       tileY: chest.tileY,
-      items: chest.items.map((item) => ({
-        type: item.type,
-        name: translateItemName(item.name, names),
-        nameEn: item.name,
-        itemId: item.itemId,
-        parentSheetIndex: item.parentSheetIndex,
-        menuIndex: item.menuIndex,
-        stack: item.stack,
-        quality: item.quality,
-        bigCraftable: item.bigCraftable,
-        description: translateItemDescription(item.name, names),
-      })),
+      items: chest.items.map((item) => {
+        const resolved = resolveItemDisplay(
+          {
+            name: item.name,
+            type: item.type,
+            itemId: item.itemId,
+            parentSheetIndex: item.parentSheetIndex,
+            bigCraftable: item.bigCraftable,
+            preserve: item.preserve,
+            preservedParentSheetIndex: item.preservedParentSheetIndex,
+          },
+          names,
+          modItems,
+        );
+        return {
+          type: item.type,
+          name: resolved.name,
+          nameEn: item.name,
+          itemId: item.itemId,
+          parentSheetIndex: item.parentSheetIndex,
+          menuIndex: item.menuIndex,
+          stack: item.stack,
+          quality: item.quality,
+          bigCraftable: item.bigCraftable,
+          preserve: item.preserve,
+          preservedParentSheetIndex: item.preservedParentSheetIndex,
+          description: resolved.description,
+          modItem: resolved.modItem,
+        };
+      }),
       totalStack: chest.items.reduce((total, item) => total + item.stack, 0),
     }));
-  }, [chests, names]);
+  }, [chests, names, modItems]);
 
   const keyword = search.trim().toLowerCase();
 
@@ -270,7 +311,11 @@ export function ChestPanel({ saveId, whichFarm, houseUpgradeLevel = 0 }: ChestPa
   };
 
   const handleHover = (item: DisplayItem, x: number, y: number): void => {
-    setTooltip({ item, x, y });
+    setTooltip({ item: toTooltipItem(item), x, y });
+  };
+
+  const handleLeave = (): void => {
+    setTooltip(null);
   };
 
   const modalSlots: (DisplayItem | null)[] = selected ? [...selected.items] : [];
@@ -374,9 +419,11 @@ export function ChestPanel({ saveId, whichFarm, houseUpgradeLevel = 0 }: ChestPa
                       <span
                         key={`${item.nameEn}-${index}`}
                         className="chest-card-icon"
-                        title={`${item.name} ×${item.stack}`}
+                        onMouseEnter={(event) => handleHover(item, event.clientX, event.clientY)}
+                        onMouseMove={(event) => handleHover(item, event.clientX, event.clientY)}
+                        onMouseLeave={handleLeave}
                       >
-                        <ItemIcon item={item} />
+                        <ItemIcon item={item} modItem={item.modItem} />
                         {item.quality > 0 ? (
                           <span className={`quality-star ${QUALITY_CLASS[item.quality] ?? 'q1'}`}>★</span>
                         ) : null}
@@ -392,85 +439,75 @@ export function ChestPanel({ saveId, whichFarm, houseUpgradeLevel = 0 }: ChestPa
         </div>
       )}
 
-      {selected ? (
-        <div className="modal-backdrop" onClick={() => setSelectedKey(null)}>
-          <div className="modal chest-modal" onClick={(event) => event.stopPropagation()}>
-            <div className="modal-head">
-              <div>
-                <h3 className="modal-title">
-                  {selected.kindLabel} · {selected.locationLabel}
-                </h3>
-                <span className="modal-sub">
-                  位置：{locationLabel(selected.location || '')} ({selected.tileX}, {selected.tileY}) · 共{' '}
-                  {selected.items.length} 种物品 / {selected.totalStack} 个
-                </span>
+      {selected
+        ? createPortal(
+            <div className="modal-backdrop" onClick={() => setSelectedKey(null)}>
+              <div className="modal chest-modal" onClick={(event) => event.stopPropagation()}>
+                <div className="modal-head">
+                  <div>
+                    <h3 className="modal-title">
+                      {selected.kindLabel} · {selected.locationLabel}
+                    </h3>
+                    <span className="modal-sub">
+                      位置：{locationLabel(selected.location || '')} ({selected.tileX}, {selected.tileY}) · 共{' '}
+                      {selected.items.length} 种物品 / {selected.totalStack} 个
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className="modal-close-x"
+                    onClick={() => setSelectedKey(null)}
+                    aria-label="关闭箱子"
+                    title="关闭"
+                  >
+                    ×
+                  </button>
+                </div>
+
+                <div className="chest-modal-map">
+                  <LocationMap
+                    location={selected.location}
+                    locationLabelText={selected.locationLabel}
+                    chests={toMapChests(selectedGroup)}
+                    selectedKey={selectedKey}
+                    onSelect={setSelectedKey}
+                    farmMap={farmMap}
+                    buildings={buildings}
+                    houseUpgradeLevel={houseUpgradeLevel}
+                    interiorMapName={interiorMapFor(selected.location, selected.locationType)}
+                    compact
+                  />
+                </div>
+
+                {selected.items.length === 0 ? (
+                  <p className="empty">这个箱子是空的</p>
+                ) : (
+                  <div className="chest-items-grid">
+                    {modalSlots.map((item, index) => {
+                      const highlight =
+                        item !== null &&
+                        keyword.length > 0 &&
+                        (item.name.toLowerCase().includes(keyword) ||
+                          item.nameEn.toLowerCase().includes(keyword));
+                      return (
+                        <ItemSlot
+                          key={index}
+                          item={item}
+                          highlight={highlight}
+                          onHover={handleHover}
+                          onLeave={handleLeave}
+                        />
+                      );
+                    })}
+                  </div>
+                )}
               </div>
-              <button type="button" className="btn small" onClick={() => setSelectedKey(null)}>
-                关闭
-              </button>
-            </div>
+            </div>,
+            document.body,
+          )
+        : null}
 
-            <div className="chest-modal-map">
-              <LocationMap
-                location={selected.location}
-                locationLabelText={selected.locationLabel}
-                chests={toMapChests(selectedGroup)}
-                selectedKey={selectedKey}
-                onSelect={setSelectedKey}
-                farmMap={farmMap}
-                buildings={buildings}
-                houseUpgradeLevel={houseUpgradeLevel}
-                interiorMapName={interiorMapFor(selected.location, selected.locationType)}
-                compact
-              />
-            </div>
-
-            {selected.items.length === 0 ? (
-              <p className="empty">这个箱子是空的</p>
-            ) : (
-              <div className="chest-items-grid">
-                {modalSlots.map((item, index) => {
-                  const highlight =
-                    item !== null &&
-                    keyword.length > 0 &&
-                    (item.name.toLowerCase().includes(keyword) ||
-                      item.nameEn.toLowerCase().includes(keyword));
-                  return (
-                    <ItemSlot
-                      key={index}
-                      item={item}
-                      highlight={highlight}
-                      onHover={handleHover}
-                      onLeave={() => setTooltip(null)}
-                    />
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        </div>
-      ) : null}
-
-      {tooltip ? (
-        <div
-          className="item-tooltip"
-          style={{
-            left: Math.min(tooltip.x + 18, window.innerWidth - 280),
-            top: Math.min(tooltip.y + 18, window.innerHeight - 150),
-          }}
-        >
-          <div className={`item-tooltip-name${tooltip.item.quality > 0 ? ` ${QUALITY_CLASS[tooltip.item.quality] ?? 'q1'}` : ''}`}>
-            {tooltip.item.name}
-            {tooltip.item.quality > 0 ? `（${QUALITY_LABEL[tooltip.item.quality] ?? ''}）` : ''}
-          </div>
-          {tooltip.item.description ? (
-            <div className="item-tooltip-desc">{tooltip.item.description}</div>
-          ) : null}
-          <div className="item-tooltip-meta">
-            ×{tooltip.item.stack} · {tooltip.item.nameEn}
-          </div>
-        </div>
-      ) : null}
+      <ItemTooltip tooltip={tooltip} />
     </Panel>
   );
 }

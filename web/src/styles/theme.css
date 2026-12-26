@@ -1337,7 +1337,7 @@ select {
 
 .terrain-viewport.compact {
   width: 420px;
-  height: 320px;
+  height: 300px;
 }
 
 .terrain-viewport.dragging {
