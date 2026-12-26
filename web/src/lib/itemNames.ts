@@ -37,6 +37,10 @@ const OVERRIDES: Record<string, string> = {
   "Woodcutter's Weekly": '樵夫周刊',
   "Woody's Secret": '伍迪的秘密',
   'Sturgeon Roe': '鲟鱼籽',
+  'Dried Fruit': '果干',
+  'Dried Mushrooms': '蘑菇干货',
+  'Smoked Fish': '熏鱼',
+  'Large Egg': '大鸡蛋',
 };
 
 const DESCRIPTION_OVERRIDES: Record<string, string> = {
@@ -47,6 +51,9 @@ const DESCRIPTION_OVERRIDES: Record<string, string> = {
   'Frog Egg': '召唤一只跟随你的饥饿青蛙。',
   'FrogEgg': '召唤一只跟随你的饥饿青蛙。',
   'Monster Compendium': '记载着山谷中各种怪物的图鉴。',
+  'Dried Fruit': '有嚼劲的果干。',
+  'Dried Mushrooms': '一包美味蘑菇。',
+  'Smoked Fish': '一整条鱼，烟熏风味恰到好处。',
 };
 
 const TOOL_TYPES = new Set([

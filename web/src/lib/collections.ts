@@ -7,10 +7,11 @@ import achievementsRaw from 'stardew-valley-data/data/achievements.json';
 import cropsRaw from 'stardew-valley-data/data/crops.json';
 import forageablesRaw from 'stardew-valley-data/data/forageables.json';
 import artisanGoodsRaw from 'stardew-valley-data/data/artisan-goods.json';
-import footwearRaw from 'stardew-valley-data/data/footwear.json';
-import ringsRaw from 'stardew-valley-data/data/rings.json';
-import weaponsRaw from 'stardew-valley-data/data/weapons.json';
 import professionsRaw from 'stardew-valley-data/data/professions.json';
+import collectionsRaw from 'stardew-valley-data/data/collections.json';
+import treesRaw from 'stardew-valley-data/data/trees.json';
+import animalsRaw from 'stardew-valley-data/data/animals.json';
+import monsterLootRaw from 'stardew-valley-data/data/monster-loot.json';
 import type { FarmerData } from './save';
 import { loadItemNames, translateItemName } from './itemNames';
 import { loadXnbJson } from './xnb';
@@ -61,9 +62,6 @@ const achievements = achievementsRaw as NamedEntry[];
 const crops = cropsRaw as NamedEntry[];
 const forageables = forageablesRaw as NamedEntry[];
 const artisanGoods = artisanGoodsRaw as NamedEntry[];
-const footwear = footwearRaw as NamedEntry[];
-const rings = ringsRaw as NamedEntry[];
-const weapons = weaponsRaw as NamedEntry[];
 const professions = professionsRaw as Array<{ id: string; name: string; skill?: string; level?: number }>;
 
 const PROFESSION_NAMES: Record<string, string> = {
@@ -99,7 +97,52 @@ const PROFESSION_NAMES: Record<string, string> = {
   '29': '亡命徒',
 };
 
-let shippedCatalogCache: Map<string, NamedEntry> | null = null;
+const SHIPPED_IDS = (collectionsRaw as { itemsShipped: string[] }).itemsShipped;
+const monsterLoot = monsterLootRaw as NamedEntry[];
+
+// 出货收集（“全部出货”成就）里部分物品的英文名与 ID 无法直接从分类图鉴取到，单独补充
+const SHIPPED_EXTRA_NAMES: Record<string, string> = {
+  '91': 'Banana',
+  '92': 'Sap',
+  '334': 'Copper Bar',
+  '335': 'Iron Bar',
+  '336': 'Gold Bar',
+  '337': 'Iridium Bar',
+  '338': 'Refined Quartz',
+  '378': 'Copper Ore',
+  '379': 'Iron Ore',
+  '380': 'Gold Ore',
+  '382': 'Coal',
+  '384': 'Stone',
+  '386': 'Iridium Ore',
+  '174': 'Large White Egg',
+  '176': 'White Egg',
+  '180': 'Brown Egg',
+  '182': 'Large Brown Egg',
+  '184': 'Milk',
+  '186': 'Large Milk',
+  '289': 'Ostrich Egg',
+  '305': 'Void Egg',
+  '430': 'Truffle',
+  '436': 'Goat Milk',
+  '438': 'Large Goat Milk',
+  '440': 'Wool',
+  '442': 'Duck Egg',
+  '444': 'Duck Feather',
+  '446': "Rabbit's Foot",
+  '613': 'Apple',
+  '634': 'Apricot',
+  '635': 'Orange',
+  '636': 'Peach',
+  '637': 'Pomegranate',
+  '638': 'Cherry',
+  '834': 'Mango',
+  DriedFruit: 'Dried Fruit',
+  DriedMushrooms: 'Dried Mushrooms',
+  SmokedFish: 'Smoked Fish',
+};
+
+let shippedCatalogCache: NamedEntry[] | null = null;
 let achievementStringsCache: Promise<Record<string, string>> | null = null;
 
 function loadAchievementStrings(): Promise<Record<string, string>> {
@@ -115,24 +158,61 @@ function stripItemPrefix(id: string): string {
   return id.replace(/^\([A-Za-z]+\)/, '');
 }
 
-function shippedCatalog(): Map<string, NamedEntry> {
+// 按游戏内“全部出货”成就/收集页要求构建出货图鉴：
+// 只包含 collections.itemsShipped 里的物品（作物、采集、工匠品、动物产品等），
+// 不含鱼、料理、矿物、文物等另有独立收集页的物品。
+function shippedCatalog(): NamedEntry[] {
   if (!shippedCatalogCache) {
-    const map = new Map<string, NamedEntry>();
-    for (const list of [crops, forageables, fish, minerals, artifacts, cooking, artisanGoods, footwear, rings, weapons]) {
+    const namesById = new Map<string, string>();
+    const add = (id: unknown, name: unknown): void => {
+      if (id === null || id === undefined || typeof name !== 'string' || name.length === 0) {
+        return;
+      }
+      const key = String(id);
+      if (!namesById.has(key)) {
+        namesById.set(key, name);
+      }
+    };
+
+    for (const list of [crops, forageables, artisanGoods, monsterLoot, fish, cooking, minerals, artifacts]) {
       for (const entry of list) {
-        const id = String(entry.id);
-        if (!map.has(id)) {
-          map.set(id, { id, name: entry.name });
-        }
+        add(entry.id, entry.name);
       }
     }
-    shippedCatalogCache = map;
+    for (const tree of treesRaw as Array<{ produce?: NamedEntry }>) {
+      if (tree.produce) {
+        add(tree.produce.id, tree.produce.name);
+      }
+    }
+    for (const animal of animalsRaw as Array<{ produce?: NamedEntry | NamedEntry[]; deluxeProduce?: NamedEntry }>) {
+      const produces = Array.isArray(animal.produce) ? animal.produce : animal.produce ? [animal.produce] : [];
+      for (const produce of produces) {
+        add(produce.id, produce.name);
+      }
+      if (animal.deluxeProduce) {
+        add(animal.deluxeProduce.id, animal.deluxeProduce.name);
+      }
+    }
+
+    shippedCatalogCache = SHIPPED_IDS.map((rawId) => {
+      const id = String(rawId);
+      const name = SHIPPED_EXTRA_NAMES[id] ?? namesById.get(id) ?? id;
+      return { id, name };
+    });
   }
   return shippedCatalogCache;
 }
 
-function translate(raw: string, names: Record<string, string>): string {
-  return translateItemName(raw, names);
+/** “全部出货”成就进度：已出货种数 / 成就要求的出货种数 */
+export function getShippedProgress(farmer: FarmerData): { obtained: number; total: number } {
+  const shipped = new Set(Object.keys(farmer.basicShipped).map(stripItemPrefix));
+  const catalog = shippedCatalog();
+  const obtained = catalog.filter((entry) => shipped.has(entry.id)).length;
+  return { obtained, total: catalog.length };
+}
+
+function translate(raw: string, names: Record<string, string>, id?: string): string {
+  return translateItemName(id ? { name: raw, type: 'Object', itemId: id } : raw, names);
 }
 
 function buildNamedList(
@@ -148,7 +228,7 @@ function buildNamedList(
     const count = obtained.get(id);
     return {
       id,
-      name: translate(entry.name, names),
+      name: translate(entry.name, names, id),
       nameEn: entry.name,
       obtained: count !== undefined && count > 0,
       count: count ?? 0,
@@ -231,13 +311,12 @@ export async function buildCollectionDetail(key: CollectionKey, farmer: FarmerDa
       for (const [id, count] of Object.entries(farmer.basicShipped)) {
         obtained.set(stripItemPrefix(id), count);
       }
-      const catalog = Array.from(shippedCatalog().values());
       return summarize({
         key,
         title: '出货作物',
-        subtitle: '已出货的物品与图鉴中尚未出货的物品',
+        subtitle: '按“全部出货”成就要求：已出货与尚未出货的物品',
         hasCatalog: true,
-        items: buildNamedList(catalog, obtained, names),
+        items: buildNamedList(shippedCatalog(), obtained, names, { includeExtras: false }),
       });
     }
 

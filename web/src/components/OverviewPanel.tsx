@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import type { CollectionKey } from '../lib/collections';
+import { getShippedProgress, type CollectionKey } from '../lib/collections';
 import type { VillagerInfo } from '../lib/npc';
 import { formatGold, formatPlaytime, heartsFromPoints, type FarmerData } from '../lib/save';
 import { Panel } from './Panel';
@@ -168,6 +168,7 @@ export function CollectionPanel({
 }) {
   const sum = (record: Record<string, number>): number =>
     Object.values(record).reduce((total, value) => total + value, 0);
+  const shipped = getShippedProgress(farmer);
 
   const rows: { label: string; value: string; key: CollectionKey }[] = [
     {
@@ -177,7 +178,7 @@ export function CollectionPanel({
     },
     {
       label: '出货作物',
-      value: `${Object.keys(farmer.basicShipped).length} 种 / ${sum(farmer.basicShipped)} 个`,
+      value: `${shipped.obtained} / ${shipped.total} 种`,
       key: 'shipped',
     },
     { label: '发现矿物', value: `${Object.keys(farmer.mineralsFound).length} 种`, key: 'minerals' },
