@@ -676,6 +676,11 @@ export function renderFarmer(
 
     drawRegion(ctx, hatTexture, hatSourceX, hatSourceY, 20, 20, hatDestX, hatDestY, 20 * SCALE, 20 * SCALE);
   }
+
+  // arms（原版基础贴图把手臂放在同一行右侧 x+96，armOffset = 6，最后叠加）
+  drawRegion(ctx, base, frameX + 96, frameY, FRAME_W, FRAME_H, originX, originY, FRAME_W * SCALE, FRAME_H * SCALE, {
+    flip: flipBase,
+  });
 }
 
 export function describeOutfit(assets: FarmerAssets, farmer: FarmerData): { label: string; value: string }[] {
