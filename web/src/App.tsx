@@ -22,9 +22,14 @@ export default function App() {
   const [villagers, setVillagers] = useState<VillagerInfo[]>([]);
   const [tab, setTab] = useState<Tab>('home');
   const [assetError, setAssetError] = useState<string | null>(null);
+  const [uiTextureError, setUiTextureError] = useState<string | null>(null);
 
   useEffect(() => {
-    void initUiTextures();
+    void initUiTextures().then((result) => {
+      if (!result.ok) {
+        setUiTextureError(result.error ?? '未知错误');
+      }
+    });
   }, []);
 
   useEffect(() => {
@@ -97,6 +102,12 @@ export default function App() {
 
         {error ? <div className="error-box">读取存档失败：{error}</div> : null}
         {assetError ? <div className="error-box">游戏素材加载失败：{assetError}</div> : null}
+        {uiTextureError ? (
+          <div className="error-box">界面贴图加载失败（已回退为纯 CSS 主题）：{uiTextureError}</div>
+        ) : null}
+        {assets && assets.missing.length > 0 ? (
+          <div className="error-box">部分游戏素材加载失败：{assets.missing.join('；')}</div>
+        ) : null}
         {state && !state.game.hasAssets ? (
           <div className="error-box">未找到星露谷安装目录，角色外观与日程功能不可用（存档信息仍可查看）。</div>
         ) : null}

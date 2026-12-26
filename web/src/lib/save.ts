@@ -1,9 +1,11 @@
 import { XMLParser } from 'fast-xml-parser';
 import {
+  anyList,
   asArray,
   asRecord,
   bool,
   color,
+  intArrayDict,
   intDict,
   intList,
   keyValueItems,
@@ -227,15 +229,11 @@ function parseNameList(node: Node): string[] {
     return [];
   }
 
-  if (record.string !== undefined) {
-    return stringList(node);
-  }
-
   if (record.item !== undefined) {
     return keyValueItems(node).map((item) => item.key);
   }
 
-  return [];
+  return anyList(node);
 }
 
 export function parseFarmer(xml: string): FarmerData {
@@ -307,15 +305,15 @@ export function parseFarmer(xml: string): FarmerData {
     },
     friendships: parseFriendships(root.friendshipData as Node),
     stats: { ...nestedIntDict(root.stats as Node), ...(Object.keys(statsFlat).length > 0 ? { __flat: statsFlat } : {}) },
-    fishCaught: intDict(root.fishCaught as Node),
+    fishCaught: intArrayDict(root.fishCaught as Node),
     basicShipped: intDict(root.basicShipped as Node),
     mineralsFound: intDict(root.mineralsFound as Node),
     archaeologyFound: intDict(root.archaeologyFound as Node),
     recipesCooked: intDict(root.recipesCooked as Node),
     cookingRecipes: parseNameList(root.cookingRecipes as Node),
     craftingRecipes: parseNameList(root.craftingRecipes as Node),
-    mailReceived: stringList(root.mailReceived as Node),
-    eventsSeen: stringList(root.eventsSeen as Node),
+    mailReceived: anyList(root.mailReceived as Node),
+    eventsSeen: anyList(root.eventsSeen as Node),
     secretNotesSeen: intList(root.secretNotesSeen as Node),
     songsHeard: stringList(root.songsHeard as Node),
     quests: parseQuests(root.questLog as Node),

@@ -54,7 +54,21 @@ async function decode(path: string): Promise<DecodedContent> {
   init();
   const buffer = await fetchAsset(path);
   const core = CORE as AnyRecord;
-  return quiet(() => (core.bufferToContents as (value: ArrayBuffer) => DecodedContent)(buffer));
+
+  try {
+    return await quiet(() => (core.bufferToContents as (value: ArrayBuffer) => DecodedContent)(buffer));
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    const stack =
+      error instanceof Error && error.stack
+        ? error.stack
+            .split('\n')
+            .slice(1, 4)
+            .map((line) => line.trim())
+            .join(' ← ')
+        : '';
+    throw new Error(`${message}${stack ? `（${stack}）` : ''}`);
+  }
 }
 
 const textureCache = new Map<string, Promise<HTMLCanvasElement>>();

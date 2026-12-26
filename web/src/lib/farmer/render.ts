@@ -125,7 +125,7 @@ interface RecolorInput {
 
 const recolorCache = new Map<string, HTMLCanvasElement>();
 
-function recoloredBase(assets: FarmerAssets, input: RecolorInput): HTMLCanvasElement {
+function recoloredBase(assets: FarmerAssets, input: RecolorInput): HTMLCanvasElement | null {
   const key = [
     input.baseKey,
     input.skin,
@@ -142,6 +142,10 @@ function recoloredBase(assets: FarmerAssets, input: RecolorInput): HTMLCanvasEle
   }
 
   const source = assets.base[input.baseKey];
+  if (!source) {
+    return null;
+  }
+
   const canvas = document.createElement('canvas');
   canvas.width = source.width;
   canvas.height = source.height;
@@ -193,72 +197,85 @@ function recoloredBase(assets: FarmerAssets, input: RecolorInput): HTMLCanvasEle
   paint(positionsFor(277), darker);
 
   // skin
-  const skinImage = pixelsOf(assets.skinColors);
-  let skinRow = input.skin;
-  if (skinRow < 0) {
-    skinRow = skinImage.height - 1;
+  let skinColors: Rgba[] = [WHITE, WHITE, WHITE];
+  if (assets.skinColors) {
+    const skinImage = pixelsOf(assets.skinColors);
+    let skinRow = input.skin;
+    if (skinRow < 0) {
+      skinRow = skinImage.height - 1;
+    }
+    if (skinRow > skinImage.height - 1) {
+      skinRow = 0;
+    }
+    const skinBase = skinRow * skinImage.width;
+    skinColors = [
+      pixelAtIndex(skinImage, skinBase),
+      pixelAtIndex(skinImage, skinBase + 1),
+      pixelAtIndex(skinImage, skinBase + 2),
+    ];
+    paint(positionsFor(260), skinColors[0]);
+    paint(positionsFor(261), skinColors[1]);
+    paint(positionsFor(262), skinColors[2]);
   }
-  if (skinRow > skinImage.height - 1) {
-    skinRow = 0;
-  }
-  const skinBase = skinRow * skinImage.width;
-  const skinColors = [
-    pixelAtIndex(skinImage, skinBase),
-    pixelAtIndex(skinImage, skinBase + 1),
-    pixelAtIndex(skinImage, skinBase + 2),
-  ];
-  paint(positionsFor(260), skinColors[0]);
-  paint(positionsFor(261), skinColors[1]);
-  paint(positionsFor(262), skinColors[2]);
 
   // shoes
-  const shoeImage = pixelsOf(assets.shoeColors);
-  let shoeRow = Number.isFinite(input.shoes) ? input.shoes : 12;
-  if (shoeRow < 0) {
-    shoeRow = 12;
-  }
-  if (shoeRow >= shoeImage.height) {
-    shoeRow = shoeImage.height - 1;
-  }
-  const shoeBase = shoeRow * shoeImage.width;
-  for (let i = 0; i < 4; i++) {
-    paint(positionsFor(268 + i), pixelAtIndex(shoeImage, shoeBase + i));
+  if (assets.shoeColors) {
+    const shoeImage = pixelsOf(assets.shoeColors);
+    let shoeRow = Number.isFinite(input.shoes) ? input.shoes : 12;
+    if (shoeRow < 0) {
+      shoeRow = 12;
+    }
+    if (shoeRow >= shoeImage.height) {
+      shoeRow = shoeImage.height - 1;
+    }
+    const shoeBase = shoeRow * shoeImage.width;
+    for (let i = 0; i < 4; i++) {
+      paint(positionsFor(268 + i), pixelAtIndex(shoeImage, shoeBase + i));
+    }
   }
 
   // sleeves
-  const shirtImage = pixelsOf(assets.shirts);
-  const shirtWidth = assets.shirts.width;
-  const shirtPixelCount = shirtImage.data.length / 4;
-  const sleeveIndex = Math.floor((input.shirtIndex * 8) / 128) * 32 * shirtWidth + ((input.shirtIndex * 8) % 128) + shirtWidth * 4;
-  const dyeIndex = sleeveIndex + 128;
-
-  if (!input.hasSleeves || sleeveIndex >= shirtPixelCount) {
+  const shirtTexture = assets.shirts;
+  if (!shirtTexture || !input.hasSleeves) {
     paint(positionsFor(256), skinColors[0]);
     paint(positionsFor(257), skinColors[1]);
     paint(positionsFor(258), skinColors[2]);
   } else {
-    let tint = opaque(input.shirtColor);
+    const shirtImage = pixelsOf(shirtTexture);
+    const shirtWidth = shirtTexture.width;
+    const shirtPixelCount = shirtImage.data.length / 4;
+    const sleeveIndex =
+      Math.floor((input.shirtIndex * 8) / 128) * 32 * shirtWidth + ((input.shirtIndex * 8) % 128) + shirtWidth * 4;
+    const dyeIndex = sleeveIndex + 128;
 
-    let source = pixelAtIndex(shirtImage, dyeIndex);
-    if (source.a < 255) {
-      source = pixelAtIndex(shirtImage, sleeveIndex);
-      tint = WHITE;
-    }
-    paint(positionsFor(256), multiplyColor(source, tint));
+    if (sleeveIndex >= shirtPixelCount) {
+      paint(positionsFor(256), skinColors[0]);
+      paint(positionsFor(257), skinColors[1]);
+      paint(positionsFor(258), skinColors[2]);
+    } else {
+      let tint = opaque(input.shirtColor);
 
-    source = pixelAtIndex(shirtImage, dyeIndex - shirtWidth);
-    if (source.a < 255) {
-      source = pixelAtIndex(shirtImage, sleeveIndex - shirtWidth);
-      tint = WHITE;
-    }
-    paint(positionsFor(257), multiplyColor(source, tint));
+      let source = pixelAtIndex(shirtImage, dyeIndex);
+      if (source.a < 255) {
+        source = pixelAtIndex(shirtImage, sleeveIndex);
+        tint = WHITE;
+      }
+      paint(positionsFor(256), multiplyColor(source, tint));
 
-    source = pixelAtIndex(shirtImage, dyeIndex - shirtWidth * 2);
-    if (source.a < 255) {
-      source = pixelAtIndex(shirtImage, sleeveIndex - shirtWidth * 2);
-      tint = WHITE;
+      source = pixelAtIndex(shirtImage, dyeIndex - shirtWidth);
+      if (source.a < 255) {
+        source = pixelAtIndex(shirtImage, sleeveIndex - shirtWidth);
+        tint = WHITE;
+      }
+      paint(positionsFor(257), multiplyColor(source, tint));
+
+      source = pixelAtIndex(shirtImage, dyeIndex - shirtWidth * 2);
+      if (source.a < 255) {
+        source = pixelAtIndex(shirtImage, sleeveIndex - shirtWidth * 2);
+        tint = WHITE;
+      }
+      paint(positionsFor(258), multiplyColor(source, tint));
     }
-    paint(positionsFor(258), multiplyColor(source, tint));
   }
 
   ctx.putImageData(image, 0, 0);
@@ -307,7 +324,7 @@ interface DrawOptions {
 
 function drawRegion(
   ctx: CanvasRenderingContext2D,
-  source: HTMLCanvasElement,
+  source: HTMLCanvasElement | null,
   sx: number,
   sy: number,
   sw: number,
@@ -318,6 +335,10 @@ function drawRegion(
   dh: number,
   options: DrawOptions = {},
 ): void {
+  if (!source) {
+    return;
+  }
+
   if (sx < 0 || sy < 0 || sw <= 0 || sh <= 0 || sx + sw > source.width || sy + sh > source.height) {
     return;
   }
@@ -559,7 +580,7 @@ export function renderFarmer(
   const accessory = appearance.accessory;
   let pendingAccessory: (() => void) | null = null;
 
-  if (accessory >= 0 && facing !== FACING_UP) {
+  if (accessory >= 0 && facing !== FACING_UP && assets.accessories) {
     const accessoryWidth = assets.accessories.width;
     const accessorySourceX = (accessory * 16) % accessoryWidth;
     const accessorySourceY = Math.floor((accessory * 16) / accessoryWidth) * 32 + (facing === FACING_DOWN ? 0 : 16);
@@ -591,14 +612,16 @@ export function renderFarmer(
   }
 
   // hair
-  if (hairIndex >= 0) {
-    const hairTexture = hairMeta ? (assets.hair[hairMeta.texture] ?? assets.hair.hairstyles) : assets.hair.hairstyles;
-    const defaultTexture = assets.hair.hairstyles;
+  const defaultHairTexture = assets.hair.hairstyles;
+  const hairTexture = hairMeta ? (assets.hair[hairMeta.texture] ?? defaultHairTexture) : defaultHairTexture;
 
-    const hairSourceX = hairMeta ? hairMeta.tileX * 16 : (hairIndex * 16) % defaultTexture.width;
+  if (hairIndex >= 0 && hairTexture && (hairMeta !== null || defaultHairTexture !== null)) {
+    const fallbackWidth = defaultHairTexture?.width ?? hairTexture.width;
+
+    const hairSourceX = hairMeta ? hairMeta.tileX * 16 : (hairIndex * 16) % fallbackWidth;
     const hairSourceY = hairMeta
       ? hairMeta.tileY * 16
-      : Math.floor((hairIndex * 16) / defaultTexture.width) * 96;
+      : Math.floor((hairIndex * 16) / fallbackWidth) * 96;
 
     let facingOffset = 0;
     if (facing === FACING_UP) {
@@ -642,7 +665,7 @@ export function renderFarmer(
   }
 
   // hat
-  if (hat) {
+  if (hat && assets.hats) {
     const hatIndex = hat.parentSheetIndex;
     const hatTexture = assets.hats;
     const hatSourceX = (20 * hatIndex) % hatTexture.width;
@@ -663,14 +686,19 @@ export function describeOutfit(assets: FarmerAssets, farmer: FarmerData): { labe
   const boots = appearance.boots;
 
   const shirtInfo = shirt ? assets.shirtData[shirt.itemId] : undefined;
-  const shirtName = shirtInfo?.displayNameKey ? (assets.shirtNames[shirtInfo.displayNameKey] ?? shirt?.name) : shirt?.name;
+  const shirtName = shirtInfo?.displayNameKey
+    ? (assets.shirtNames[shirtInfo.displayNameKey] ?? shirt?.name)
+    : shirt?.name;
 
-  const pantsNameKey = pants ? Object.keys(assets.pantsNames).find((key) => key.toLowerCase().includes('name')) : undefined;
+  const pantsInfo = pants ? assets.pantsData[pants.itemId] : undefined;
+  const pantsName = pantsInfo?.displayNameKey
+    ? (assets.pantsNames[pantsInfo.displayNameKey] ?? pants?.name)
+    : pants?.name;
 
   return [
     { label: '帽子', value: hat ? (assets.hatNames[hat.itemId] ?? hat.name) : '未佩戴' },
     { label: '上衣', value: shirt ? (shirtName ?? shirt.name) : '默认' },
-    { label: '裤子', value: pants ? (pants.name || (pantsNameKey ? assets.pantsNames[pantsNameKey] : '') || '默认') : '默认' },
+    { label: '裤子', value: pants ? (pantsName ?? pants.name) : '默认' },
     { label: '鞋子', value: boots ? (assets.bootNames[boots.itemId] ?? boots.name) : '默认' },
   ];
 }

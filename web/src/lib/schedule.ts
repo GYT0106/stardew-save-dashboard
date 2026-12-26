@@ -31,6 +31,7 @@ export interface ResolvedSchedule {
   tried: string[];
   entries: ScheduleEntry[];
   start: { location: string; x: number; y: number } | null;
+  note: string | null;
 }
 
 function splitCommands(raw: string): string[] {
@@ -367,13 +368,33 @@ export function parseSchedule(
 }
 
 export function resolveSchedule(raw: Record<string, string>, context: ScheduleContext): ResolvedSchedule {
-  const { key, tried } = resolveScheduleKey(raw, context);
-  if (!key) {
-    return { key: null, tried, entries: [], start: null };
+  const primary = resolveScheduleKey(raw, context);
+
+  if (primary.key) {
+    const parsed = parseSchedule(raw, primary.key, context);
+    if (parsed.entries.length > 0) {
+      return { key: primary.key, tried: primary.tried, entries: parsed.entries, start: parsed.start, note: null };
+    }
   }
 
-  const parsed = parseSchedule(raw, key, context);
-  return { key, tried, entries: parsed.entries, start: parsed.start };
+  if (context.isMarried) {
+    const single = { ...context, isMarried: false };
+    const fallback = resolveScheduleKey(raw, single);
+    if (fallback.key) {
+      const parsed = parseSchedule(raw, fallback.key, single);
+      if (parsed.entries.length > 0) {
+        return {
+          key: fallback.key,
+          tried: [...primary.tried, ...fallback.tried],
+          entries: parsed.entries,
+          start: parsed.start,
+          note: '该村民当天没有已婚日程，以下为未婚日程',
+        };
+      }
+    }
+  }
+
+  return { key: primary.key, tried: primary.tried, entries: [], start: null, note: null };
 }
 
 export function formatTime(time: number): string {

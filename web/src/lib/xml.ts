@@ -81,6 +81,40 @@ export function stringList(value: unknown): string[] {
   return asArray(record.string as unknown).map((item) => text(item));
 }
 
+export function anyList(value: unknown): string[] {
+  const record = asRecord(value);
+  if (!record) {
+    return [];
+  }
+
+  const ints = asArray(record.int as unknown).map((item) => text(item));
+  const strings = asArray(record.string as unknown).map((item) => text(item));
+  return [...ints, ...strings].filter((item) => item.length > 0);
+}
+
+export function intArrayDict(value: unknown): Record<string, number> {
+  const result: Record<string, number> = {};
+
+  for (const item of keyValueItems(value)) {
+    const valueNode = asRecord(item.value);
+    if (!valueNode) {
+      result[item.key] = num(item.value, 0);
+      continue;
+    }
+
+    const arrayNode = asRecord(valueNode.ArrayOfInt);
+    if (arrayNode) {
+      const ints = asArray(arrayNode.int as unknown).map((entry) => num(entry, 0));
+      result[item.key] = ints[0] ?? 0;
+      continue;
+    }
+
+    result[item.key] = num(valueNode.int, 0);
+  }
+
+  return result;
+}
+
 export interface KeyValueItem {
   key: string;
   value: unknown;

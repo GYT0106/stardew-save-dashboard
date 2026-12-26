@@ -198,6 +198,7 @@ export function SchedulePanel({ farmer, villagers, isRaining }: SchedulePanelPro
           </p>
         ) : (
           <div className="timeline">
+            {resolved.note ? <p className="hint">{resolved.note}</p> : null}
             {resolved.entries.map((entry, index) => (
               <div key={`${entry.time}-${index}`} className="timeline-item">
                 <span className="timeline-time">{formatTime(entry.time)}</span>

@@ -2,6 +2,11 @@ import { loadTexture } from './xnb';
 
 let initialized = false;
 
+export interface UiTextureResult {
+  ok: boolean;
+  error?: string;
+}
+
 function crop(source: HTMLCanvasElement, x: number, y: number, width: number, height: number): string {
   const canvas = document.createElement('canvas');
   canvas.width = width;
@@ -14,9 +19,9 @@ function crop(source: HTMLCanvasElement, x: number, y: number, width: number, he
   return canvas.toDataURL('image/png');
 }
 
-export async function initUiTextures(): Promise<void> {
+export async function initUiTextures(): Promise<UiTextureResult> {
   if (initialized) {
-    return;
+    return { ok: true };
   }
   initialized = true;
 
@@ -34,7 +39,10 @@ export async function initUiTextures(): Promise<void> {
     root.style.setProperty('--tex-daybg', `url(${dayBackground.toDataURL('image/png')})`);
     root.style.setProperty('--tex-panorama', `url(${panorama.toDataURL('image/png')})`);
     root.dataset.textures = 'ready';
+    return { ok: true };
   } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
     console.warn('界面贴图加载失败，回退到纯 CSS 主题', error);
+    return { ok: false, error: message };
   }
 }

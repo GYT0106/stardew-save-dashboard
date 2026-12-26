@@ -140,7 +140,7 @@ export function CollectionPanel({ farmer }: { farmer: FarmerData }) {
     { label: '烹饪食谱', value: `${farmer.cookingRecipes.length} 个` },
     { label: '制作配方', value: `${farmer.craftingRecipes.length} 个` },
     { label: '成就', value: `${farmer.achievements.length} / 49` },
-    { label: '秘密笔记', value: `${farmer.secretNotesSeen.length} / 25` },
+    { label: '秘密笔记', value: `${farmer.secretNotesSeen.length} 张` },
     { label: '经历事件', value: `${farmer.eventsSeen.length} 个` },
     { label: '收到信件', value: `${farmer.mailReceived.length} 封` },
     { label: '职业', value: `${farmer.professions.length} 个` },

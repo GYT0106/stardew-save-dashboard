@@ -61,10 +61,11 @@ select {
 .app {
   min-height: 100%;
   padding: 18px 22px 28px;
-  background-image: var(--tex-daybg);
-  background-size: 128px 192px;
-  background-repeat: repeat;
-  background-position: top center;
+  background-color: #3d2513;
+  background-image:
+    repeating-linear-gradient(90deg, rgba(20, 10, 4, 0.28) 0 3px, transparent 3px 120px),
+    repeating-linear-gradient(0deg, rgba(255, 226, 170, 0.035) 0 8px, transparent 8px 16px),
+    linear-gradient(180deg, #6b4423 0%, #3d2513 100%);
   image-rendering: pixelated;
 }
 
@@ -280,6 +281,12 @@ select {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  min-width: 0;
+}
+
+.grid-home > *,
+.grid-two > * {
+  min-width: 0;
 }
 
 @media (max-width: 1180px) {
