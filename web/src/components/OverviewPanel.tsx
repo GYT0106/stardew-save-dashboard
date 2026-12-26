@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import type { CollectionKey } from '../lib/collections';
 import type { VillagerInfo } from '../lib/npc';
 import { formatGold, formatPlaytime, heartsFromPoints, type FarmerData } from '../lib/save';
 import { Panel } from './Panel';
@@ -15,13 +16,23 @@ const SKILL_LABELS: { key: keyof FarmerData['skills']; label: string }[] = [
 
 const HOUSE_LEVELS = ['初始小屋', '厨房', '育儿房', '地下室'];
 
-export function OverviewPanel({ farmer }: { farmer: FarmerData }) {
-  const stats = [
-    { label: '当前金币', value: formatGold(farmer.money) },
+export function OverviewPanel({
+  farmer,
+  editMode = false,
+  onEditMoney,
+  onEditFavorite,
+}: {
+  farmer: FarmerData;
+  editMode?: boolean;
+  onEditMoney?: () => void;
+  onEditFavorite?: () => void;
+}) {
+  const stats: { label: string; value: string; edit?: 'money' | 'favorite'; onEdit?: () => void }[] = [
+    { label: '当前金币', value: formatGold(farmer.money), edit: 'money', onEdit: onEditMoney },
     { label: '累计收入', value: formatGold(farmer.totalMoneyEarned) },
     { label: '游戏时长', value: formatPlaytime(farmer.playtimeMs) },
     { label: '农场名', value: farmer.farmName || '—' },
-    { label: '最爱', value: farmer.favoriteThing || '—' },
+    { label: '最爱', value: farmer.favoriteThing || '—', edit: 'favorite', onEdit: onEditFavorite },
     { label: '配偶', value: farmer.spouse ?? '未婚' },
     { label: '房屋等级', value: HOUSE_LEVELS[farmer.houseUpgradeLevel] ?? `等级 ${farmer.houseUpgradeLevel}` },
     { label: '矿洞最深', value: `${farmer.deepestMineLevel} 层` },
@@ -34,12 +45,32 @@ export function OverviewPanel({ farmer }: { farmer: FarmerData }) {
   return (
     <Panel title="农场概览" extra={`游戏版本 ${farmer.gameVersion || '未知'}`}>
       <div className="stat-grid">
-        {stats.map((stat) => (
-          <div key={stat.label} className="stat">
-            <div className="stat-label">{stat.label}</div>
-            <div className="stat-value">{stat.value}</div>
-          </div>
-        ))}
+        {stats.map((stat) => {
+          const editable = editMode && stat.edit && stat.onEdit;
+          if (editable) {
+            return (
+              <button
+                key={stat.label}
+                type="button"
+                className="stat stat-editable"
+                onClick={stat.onEdit}
+                title={`编辑${stat.label}`}
+              >
+                <div className="stat-label">
+                  {stat.label}
+                  <span className="edit-mark">✎</span>
+                </div>
+                <div className="stat-value">{stat.value}</div>
+              </button>
+            );
+          }
+          return (
+            <div key={stat.label} className="stat">
+              <div className="stat-label">{stat.label}</div>
+              <div className="stat-value">{stat.value}</div>
+            </div>
+          );
+        })}
       </div>
 
       <div className="skill-row">
@@ -128,33 +159,56 @@ export function FriendsPanel({ farmer, villagers }: { farmer: FarmerData; villag
   );
 }
 
-export function CollectionPanel({ farmer }: { farmer: FarmerData }) {
+export function CollectionPanel({
+  farmer,
+  onOpen,
+}: {
+  farmer: FarmerData;
+  onOpen: (category: CollectionKey) => void;
+}) {
   const sum = (record: Record<string, number>): number =>
     Object.values(record).reduce((total, value) => total + value, 0);
 
-  const rows = [
-    { label: '钓到的鱼', value: `${Object.keys(farmer.fishCaught).length} 种 / ${sum(farmer.fishCaught)} 条` },
-    { label: '出货作物', value: `${Object.keys(farmer.basicShipped).length} 种 / ${sum(farmer.basicShipped)} 个` },
-    { label: '发现矿物', value: `${Object.keys(farmer.mineralsFound).length} 种` },
-    { label: '出土文物', value: `${Object.keys(farmer.archaeologyFound).length} 种` },
-    { label: '烹饪食谱', value: `${farmer.cookingRecipes.length} 个` },
-    { label: '制作配方', value: `${farmer.craftingRecipes.length} 个` },
-    { label: '成就', value: `${farmer.achievements.length} / 49` },
-    { label: '秘密笔记', value: `${farmer.secretNotesSeen.length} 张` },
-    { label: '经历事件', value: `${farmer.eventsSeen.length} 个` },
-    { label: '收到信件', value: `${farmer.mailReceived.length} 封` },
-    { label: '职业', value: `${farmer.professions.length} 个` },
-    { label: '背包容量', value: `${farmer.maxItems} 格` },
+  const rows: { label: string; value: string; key: CollectionKey }[] = [
+    {
+      label: '钓到的鱼',
+      value: `${Object.keys(farmer.fishCaught).length} 种 / ${sum(farmer.fishCaught)} 条`,
+      key: 'fish',
+    },
+    {
+      label: '出货作物',
+      value: `${Object.keys(farmer.basicShipped).length} 种 / ${sum(farmer.basicShipped)} 个`,
+      key: 'shipped',
+    },
+    { label: '发现矿物', value: `${Object.keys(farmer.mineralsFound).length} 种`, key: 'minerals' },
+    { label: '出土文物', value: `${Object.keys(farmer.archaeologyFound).length} 种`, key: 'artifacts' },
+    { label: '烹饪食谱', value: `${farmer.cookingRecipes.length} 个`, key: 'cookingRecipes' },
+    { label: '制作配方', value: `${farmer.craftingRecipes.length} 个`, key: 'craftingRecipes' },
+    { label: '成就', value: `${farmer.achievements.length} / 49`, key: 'achievements' },
+    { label: '秘密笔记', value: `${farmer.secretNotesSeen.length} 张`, key: 'secretNotes' },
+    { label: '经历事件', value: `${farmer.eventsSeen.length} 个`, key: 'events' },
+    { label: '收到信件', value: `${farmer.mailReceived.length} 封`, key: 'mail' },
+    { label: '职业', value: `${farmer.professions.length} 个`, key: 'professions' },
+    { label: '背包容量', value: `${farmer.maxItems} 格`, key: 'backpack' },
   ];
 
   return (
-    <Panel title="收集与进度" extra="统计自当前存档">
+    <Panel title="收集与进度" extra="点击任意一项查看详情">
       <div className="stat-grid">
         {rows.map((row) => (
-          <div key={row.label} className="stat">
-            <div className="stat-label">{row.label}</div>
+          <button
+            key={row.key}
+            type="button"
+            className="stat stat-button"
+            onClick={() => onOpen(row.key)}
+            title={`查看${row.label}详情`}
+          >
+            <div className="stat-label">
+              {row.label}
+              <span className="stat-open">›</span>
+            </div>
             <div className="stat-value">{row.value}</div>
-          </div>
+          </button>
         ))}
       </div>
     </Panel>

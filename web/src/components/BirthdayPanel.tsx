@@ -18,11 +18,50 @@ interface UpcomingBirthday {
   hearts: number;
 }
 
+interface GiftSection {
+  label: string;
+  kind: 'love' | 'like' | 'neutral' | 'universal';
+  items: string[];
+}
+
+const MIN_GIFT_COUNT = 15;
+
 function heartsText(hearts: number): string {
   if (hearts <= 0) {
     return '尚未相识';
   }
   return `${'♥'.repeat(Math.min(hearts, 10))}${'♡'.repeat(Math.max(0, 10 - hearts))}`;
+}
+
+function buildGiftSections(villager: VillagerInfo): GiftSection[] {
+  const sections: GiftSection[] = [];
+
+  if (villager.loves.length > 0) {
+    sections.push({ label: '最爱', kind: 'love', items: villager.loves });
+  }
+  if (villager.likes.length > 0) {
+    sections.push({ label: '喜欢', kind: 'like', items: villager.likes });
+  }
+
+  const count = (): number => sections.reduce((total, section) => total + section.items.length, 0);
+
+  if (count() < MIN_GIFT_COUNT && villager.neutrals.length > 0) {
+    sections.push({
+      label: '一般',
+      kind: 'neutral',
+      items: villager.neutrals.slice(0, MIN_GIFT_COUNT - count()),
+    });
+  }
+
+  if (count() < MIN_GIFT_COUNT) {
+    const used = new Set(sections.flatMap((section) => section.items));
+    const fill = villager.universalLikes.filter((name) => !used.has(name)).slice(0, MIN_GIFT_COUNT - count());
+    if (fill.length > 0) {
+      sections.push({ label: '普遍喜欢', kind: 'universal', items: fill });
+    }
+  }
+
+  return sections;
 }
 
 export function BirthdayPanel({ farmer, villagers, limit = 8 }: BirthdayPanelProps) {
@@ -55,43 +94,42 @@ export function BirthdayPanel({ farmer, villagers, limit = 8 }: BirthdayPanelPro
         <p className="empty">暂无村民生日数据</p>
       ) : (
         <ul className="list">
-          {upcoming.map((item) => (
-            <li key={item.villager.id} className="list-item">
-              <span className="portrait-wrap" tabIndex={0}>
-                <Portrait name={item.villager.name} size={48} />
-                <span className="gift-tip" role="tooltip">
-                  <span className="gift-tip-title">{item.villager.displayName} 喜欢的礼物</span>
-                  {item.villager.loves.length > 0 ? (
-                    <span className="gift-group">
-                      <span className="gift-label love">最爱</span>
-                      <span className="gift-items">{item.villager.loves.join('、')}</span>
-                    </span>
-                  ) : null}
-                  {item.villager.likes.length > 0 ? (
-                    <span className="gift-group">
-                      <span className="gift-label like">喜欢</span>
-                      <span className="gift-items">{item.villager.likes.join('、')}</span>
-                    </span>
-                  ) : null}
-                  {item.villager.loves.length === 0 && item.villager.likes.length === 0 ? (
-                    <span className="gift-items">暂无礼物偏好数据</span>
-                  ) : null}
+          {upcoming.map((item) => {
+            const sections = buildGiftSections(item.villager);
+            return (
+              <li key={item.villager.id} className="list-item">
+                <span className="portrait-wrap" tabIndex={0}>
+                  <Portrait name={item.villager.name} size={48} />
+                  <span className="gift-tip" role="tooltip">
+                    <span className="gift-tip-title">{item.villager.displayName} 喜欢的礼物</span>
+                    {sections.length > 0 ? (
+                      sections.map((section) => (
+                        <span key={section.kind} className="gift-group">
+                          <span className={`gift-label ${section.kind}`}>{section.label}</span>
+                          <span className="gift-items">{section.items.join('、')}</span>
+                        </span>
+                      ))
+                    ) : (
+                      <span className="gift-items">暂无礼物偏好数据</span>
+                    )}
+                  </span>
                 </span>
-              </span>
-              <div className="list-item-main">
-                <span className="list-item-title">
-                  {item.villager.displayName}
-                  {item.villager.marriageable ? ' · 可结婚' : ''}
+                <div className="list-item-main">
+                  <span className="list-item-title">
+                    {item.villager.displayName}
+                    {item.villager.marriageable ? ' · 可结婚' : ''}
+                  </span>
+                  <span className="list-item-sub birthday-meta">
+                    <span>{formatShortDate(item.date)}</span>
+                    <span className="hearts">{heartsText(item.hearts)}</span>
+                  </span>
+                </div>
+                <span className={`badge${item.days === 0 ? ' today' : item.days <= 3 ? ' soon' : ''}`}>
+                  {item.days === 0 ? '今天生日' : `还有 ${item.days} 天`}
                 </span>
-                <span className="list-item-sub">
-                  {formatShortDate(item.date)} · <span className="hearts">{heartsText(item.hearts)}</span>
-                </span>
-              </div>
-              <span className={`badge${item.days === 0 ? ' today' : item.days <= 3 ? ' soon' : ''}`}>
-                {item.days === 0 ? '今天生日' : `还有 ${item.days} 天`}
-              </span>
-            </li>
-          ))}
+              </li>
+            );
+          })}
         </ul>
       )}
     </Panel>

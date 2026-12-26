@@ -1,12 +1,22 @@
 import { useEffect, useState } from 'react';
 import { openSaveFolder } from './api/client';
 import { BirthdayPanel } from './components/BirthdayPanel';
+import { ChestPanel } from './components/ChestPanel';
+import { CollectionModal } from './components/CollectionModal';
+import {
+  AppearanceEditModal,
+  EditWarningModal,
+  FavoriteEditModal,
+  MoneyEditModal,
+} from './components/EditModals';
 import { FarmerPreview } from './components/FarmerPreview';
 import { CollectionPanel, FriendsPanel, OverviewPanel, QuestsPanel } from './components/OverviewPanel';
 import { Panel } from './components/Panel';
+import { PlayerInventory } from './components/PlayerInventory';
 import { SaveSwitcher } from './components/SaveSwitcher';
 import { SchedulePanel } from './components/SchedulePanel';
 import { useSaves } from './hooks/useSaves';
+import type { CollectionKey } from './lib/collections';
 import { loadFarmerAssets, type FarmerAssets } from './lib/farmer/assets';
 import { formatDate } from './lib/gameDate';
 import { loadVillagers, type VillagerInfo } from './lib/npc';
@@ -14,6 +24,7 @@ import { formatPlaytime } from './lib/save';
 import { initUiTextures } from './lib/uiTextures';
 
 type Tab = 'home' | 'stats';
+type EditTarget = 'money' | 'favorite' | 'appearance' | null;
 
 export default function App() {
   const { state, entries, selected, selectedId, setSelectedId, loading, error, live, lastSync, refresh } =
@@ -23,6 +34,11 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('home');
   const [assetError, setAssetError] = useState<string | null>(null);
   const [uiTextureError, setUiTextureError] = useState<string | null>(null);
+  const [collectionCategory, setCollectionCategory] = useState<CollectionKey | null>(null);
+  const [editMode, setEditMode] = useState(false);
+  const [showEditWarning, setShowEditWarning] = useState(false);
+  const [editTarget, setEditTarget] = useState<EditTarget>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     void initUiTextures().then((result) => {
@@ -69,13 +85,43 @@ export default function App() {
     };
   }, [state?.game.hasAssets]);
 
+  useEffect(() => {
+    setEditMode(false);
+    setEditTarget(null);
+    setCollectionCategory(null);
+  }, [selectedId]);
+
   const farmer = selected?.farmer ?? null;
   const isRaining = selected?.summary?.fields?.isRaining === 'true';
+
+  const handleSaved = (backup?: string): void => {
+    setEditTarget(null);
+    setNotice(backup ? `修改已保存，原存档已自动备份到：${backup}` : '修改已保存');
+    void refresh();
+  };
+
+  const toggleEditMode = (): void => {
+    if (editMode) {
+      setEditMode(false);
+      setEditTarget(null);
+      return;
+    }
+    setShowEditWarning(true);
+  };
 
   return (
     <div className="app">
       <div className="app-inner">
         <header className="topbar">
+          <button
+            type="button"
+            className={`btn small edit-toggle${editMode ? ' active' : ''}`}
+            onClick={toggleEditMode}
+            title={editMode ? '退出编辑模式' : '启用存档编辑'}
+          >
+            ✎ {editMode ? '退出编辑' : '编辑'}
+          </button>
+
           <div className="topbar-title">
             <h1>星露谷存档仪表盘</h1>
             <span>自动识别存档 · 实时监听文件变化</span>
@@ -99,6 +145,21 @@ export default function App() {
             onOpenFolder={(id) => void openSaveFolder(id)}
           />
         </header>
+
+        {editMode ? (
+          <div className="edit-banner">
+            编辑模式已启用：点击带 ✎ 标记的地方进行修改，保存前请确保游戏已完全退出。
+          </div>
+        ) : null}
+
+        {notice ? (
+          <div className="notice-box">
+            <span>{notice}</span>
+            <button type="button" className="btn small" onClick={() => setNotice(null)}>
+              知道了
+            </button>
+          </div>
+        ) : null}
 
         {error ? <div className="error-box">读取存档失败：{error}</div> : null}
         {assetError ? <div className="error-box">游戏素材加载失败：{assetError}</div> : null}
@@ -149,12 +210,38 @@ export default function App() {
             {tab === 'home' ? (
               <>
                 <div className="grid-home">
-                  <Panel title="我的角色" extra={farmer.appearance.isMale ? '男性' : '女性'}>
-                    <FarmerPreview farmer={farmer} assets={assets} />
-                  </Panel>
+                  <div className="stack">
+                    <Panel
+                      title="我的角色"
+                      extra={
+                        <span className="panel-extra-edit">
+                          {farmer.appearance.isMale ? '男性' : '女性'}
+                          {editMode ? (
+                            <button
+                              type="button"
+                              className="edit-mark-btn"
+                              onClick={() => setEditTarget('appearance')}
+                              title="编辑角色形象与配饰"
+                            >
+                              ✎ 编辑
+                            </button>
+                          ) : null}
+                        </span>
+                      }
+                    >
+                      <FarmerPreview farmer={farmer} assets={assets} />
+                    </Panel>
+
+                    <PlayerInventory saveId={selectedId ?? ''} />
+                  </div>
 
                   <div className="stack">
-                    <OverviewPanel farmer={farmer} />
+                    <OverviewPanel
+                      farmer={farmer}
+                      editMode={editMode}
+                      onEditMoney={() => setEditTarget('money')}
+                      onEditFavorite={() => setEditTarget('favorite')}
+                    />
                     <QuestsPanel farmer={farmer} />
                   </div>
 
@@ -166,14 +253,22 @@ export default function App() {
                 <SchedulePanel farmer={farmer} villagers={villagers} isRaining={isRaining} />
               </>
             ) : (
-              <div className="grid-two">
-                <div className="stack">
-                  <CollectionPanel farmer={farmer} />
+              <>
+                <div className="grid-two">
+                  <div className="stack">
+                    <CollectionPanel farmer={farmer} onOpen={setCollectionCategory} />
+                  </div>
+                  <div className="stack">
+                    <FriendsPanel farmer={farmer} villagers={villagers} />
+                  </div>
                 </div>
-                <div className="stack">
-                  <FriendsPanel farmer={farmer} villagers={villagers} />
-                </div>
-              </div>
+
+                <ChestPanel
+                  saveId={selectedId ?? ''}
+                  whichFarm={selected?.summary?.fields?.whichFarm}
+                  houseUpgradeLevel={farmer.houseUpgradeLevel}
+                />
+              </>
             )}
           </>
         ) : null}
@@ -182,6 +277,48 @@ export default function App() {
           <div className="error-box">存档「{selected.dto.folderName}」读取失败：{selected.error}</div>
         ) : null}
       </div>
+
+      {farmer && collectionCategory ? (
+        <CollectionModal category={collectionCategory} farmer={farmer} onClose={() => setCollectionCategory(null)} />
+      ) : null}
+
+      {showEditWarning ? (
+        <EditWarningModal
+          onConfirm={() => {
+            setShowEditWarning(false);
+            setEditMode(true);
+          }}
+          onCancel={() => setShowEditWarning(false)}
+        />
+      ) : null}
+
+      {farmer && selectedId && editTarget === 'money' ? (
+        <MoneyEditModal
+          saveId={selectedId}
+          current={farmer.money}
+          onClose={() => setEditTarget(null)}
+          onSaved={handleSaved}
+        />
+      ) : null}
+
+      {farmer && selectedId && editTarget === 'favorite' ? (
+        <FavoriteEditModal
+          saveId={selectedId}
+          current={farmer.favoriteThing}
+          onClose={() => setEditTarget(null)}
+          onSaved={handleSaved}
+        />
+      ) : null}
+
+      {farmer && selectedId && editTarget === 'appearance' ? (
+        <AppearanceEditModal
+          saveId={selectedId}
+          farmer={farmer}
+          assets={assets}
+          onClose={() => setEditTarget(null)}
+          onSaved={handleSaved}
+        />
+      ) : null}
     </div>
   );
 }

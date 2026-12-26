@@ -1,6 +1,7 @@
 import villagersRaw from 'stardew-valley-data/data/villagers.json';
 import { listAssets } from '../api/client';
 import { normalizeSeason, type Season } from './gameDate';
+import { loadItemNames, translateItemName } from './itemNames';
 import { loadTexture, loadXnbJson } from './xnb';
 
 interface RawVillager {
@@ -13,6 +14,7 @@ interface RawVillager {
   description?: string;
   loves?: string[];
   likes?: string[];
+  neutrals?: string[];
 }
 
 export interface VillagerInfo {
@@ -27,7 +29,33 @@ export interface VillagerInfo {
   hasSchedule: boolean;
   loves: string[];
   likes: string[];
+  neutrals: string[];
+  universalLikes: string[];
 }
+
+// 大多数村民普遍喜欢的物品，用于补足提示列表到 15 项
+const UNIVERSAL_LIKES = [
+  'Diamond',
+  'Coffee',
+  'Maple Syrup',
+  'Mead',
+  'Rainbow Shell',
+  'Prismatic Shard',
+  'Emerald',
+  'Aquamarine',
+  'Ruby',
+  'Amethyst',
+  'Topaz',
+  'Jade',
+  'Earth Crystal',
+  'Frozen Tear',
+  'Fire Quartz',
+  'Quartz',
+  'Fried Egg',
+  'Salad',
+  'Bread',
+  'Spaghetti',
+];
 
 const rawVillagers = villagersRaw as RawVillager[];
 
@@ -44,16 +72,14 @@ export function loadVillagers(): Promise<VillagerInfo[]> {
 }
 
 async function build(): Promise<VillagerInfo[]> {
-  const [names, scheduleFiles, objectStrings] = await Promise.all([
+  const [names, scheduleFiles, itemNames] = await Promise.all([
     loadXnbJson<Record<string, string>>('Strings/NPCNames.zh-CN.xnb').catch(() => ({}) as Record<string, string>),
     listAssets('Characters/schedules').catch(() => [] as string[]),
-    loadXnbJson<Record<string, string>>('Strings/Objects.zh-CN.xnb').catch(() => ({}) as Record<string, string>),
+    loadItemNames(),
   ]);
 
-  const translateItem = (raw: string): string => {
-    const key = `${raw.replace(/[^A-Za-z0-9]/g, '')}_Name`;
-    return objectStrings[key] ?? raw;
-  };
+  const translate = (raw: string): string => translateItemName(raw, itemNames);
+  const universalLikes = UNIVERSAL_LIKES.map(translate);
 
   const scheduled = new Set(
     scheduleFiles
@@ -75,8 +101,10 @@ async function build(): Promise<VillagerInfo[]> {
       occupation: villager.occupation ?? '',
       description: villager.description ?? '',
       hasSchedule: scheduled.has(villager.name.toLowerCase()),
-      loves: (villager.loves ?? []).map(translateItem),
-      likes: (villager.likes ?? []).map(translateItem),
+      loves: (villager.loves ?? []).map(translate),
+      likes: (villager.likes ?? []).map(translate),
+      neutrals: (villager.neutrals ?? []).filter((name) => !name.startsWith('All ')).map(translate),
+      universalLikes,
     }))
     .sort((a, b) => a.displayName.localeCompare(b.displayName, 'zh-Hans-CN'));
 }

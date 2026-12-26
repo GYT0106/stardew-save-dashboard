@@ -36,6 +36,86 @@ export interface ServerEvent {
   revision: number;
 }
 
+export interface ChestItemDto {
+  name: string;
+  itemId: string;
+  stack: number;
+  quality: number;
+  type: string;
+}
+
+export interface ChestDto {
+  kind: string;
+  name: string;
+  itemId: string;
+  location: string;
+  locationType: string;
+  tileX: number;
+  tileY: number;
+  items: ChestItemDto[];
+}
+
+export interface SaveChestsResponse {
+  available: boolean;
+  chests: ChestDto[];
+}
+
+export interface EditColorPayload {
+  r: number;
+  g: number;
+  b: number;
+}
+
+export interface EditPayload {
+  money?: number;
+  favoriteThing?: string;
+  gender?: 'Male' | 'Female';
+  hair?: number;
+  skin?: number;
+  shoes?: number;
+  accessory?: number;
+  facialHair?: number;
+  hairColor?: EditColorPayload;
+  pantsColor?: EditColorPayload;
+  eyeColor?: EditColorPayload;
+}
+
+export interface EditResponse {
+  ok: boolean;
+  backup?: string;
+  error?: string;
+}
+
+export interface InventoryItemDto {
+  type: string;
+  name: string;
+  itemId: string;
+  parentSheetIndex: number;
+  menuIndex: number;
+  stack: number;
+  quality: number;
+  bigCraftable: boolean;
+}
+
+export interface InventoryResponse {
+  available: boolean;
+  maxItems: number;
+  slots: Array<InventoryItemDto | null>;
+}
+
+export interface FarmBuildingDto {
+  type: string;
+  tileX: number;
+  tileY: number;
+  tilesWide: number;
+  tilesHigh: number;
+}
+
+export interface FarmInfoResponse {
+  available: boolean;
+  buildings: FarmBuildingDto[];
+}
+
 async function readJson<T>(res: Response): Promise<T> {
   if (!res.ok) {
     throw new Error(`请求失败：${res.status}`);
@@ -82,6 +162,51 @@ export async function listAssets(dir: string): Promise<string[]> {
 
 export async function openSaveFolder(id: string): Promise<void> {
   await fetch(`/api/open?id=${encodeURIComponent(id)}`, { method: 'POST' });
+}
+
+export async function fetchChests(id: string): Promise<SaveChestsResponse> {
+  const res = await fetch(`/api/save/${encodeURIComponent(id)}/chests`);
+  if (!res.ok) {
+    throw new Error(`读取箱子失败：${res.status}`);
+  }
+  return (await res.json()) as SaveChestsResponse;
+}
+
+export async function fetchInventory(id: string): Promise<InventoryResponse> {
+  const res = await fetch(`/api/save/${encodeURIComponent(id)}/inventory`);
+  if (!res.ok) {
+    throw new Error(`读取物品栏失败：${res.status}`);
+  }
+  return (await res.json()) as InventoryResponse;
+}
+
+export async function fetchFarmInfo(id: string): Promise<FarmInfoResponse> {
+  const res = await fetch(`/api/save/${encodeURIComponent(id)}/farm`);
+  if (!res.ok) {
+    throw new Error(`读取农场建筑失败：${res.status}`);
+  }
+  return (await res.json()) as FarmInfoResponse;
+}
+
+export async function editSave(id: string, payload: EditPayload): Promise<EditResponse> {
+  const res = await fetch(`/api/save/${encodeURIComponent(id)}/edit`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+
+  let data: EditResponse;
+  try {
+    data = (await res.json()) as EditResponse;
+  } catch {
+    data = { ok: false, error: `请求失败：${res.status}` };
+  }
+
+  if (!res.ok) {
+    return { ok: false, error: data.error ?? `保存失败：${res.status}` };
+  }
+
+  return data;
 }
 
 export function subscribeEvents(onEvent: (event: ServerEvent) => void): () => void {

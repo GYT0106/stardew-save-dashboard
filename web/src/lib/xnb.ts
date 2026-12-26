@@ -121,6 +121,36 @@ export async function loadXnbJson<T>(path: string): Promise<T> {
   return promise as Promise<T>;
 }
 
+const tbinCache = new Map<string, Promise<ArrayBuffer>>();
+
+// 读取地图 XNB（tBIN10 二进制地图）的原始字节
+export async function loadTbin(path: string): Promise<ArrayBuffer> {
+  const cached = tbinCache.get(path);
+  if (cached) {
+    return cached;
+  }
+
+  const promise = (async () => {
+    const decoded = await decode(path);
+    const blob = decoded.content as unknown as {
+      data?: Uint8Array;
+      arrayBuffer?: () => Promise<ArrayBuffer>;
+    };
+    if (blob.data) {
+      const { buffer, byteOffset, byteLength } = blob.data;
+      return buffer.slice(byteOffset, byteOffset + byteLength) as ArrayBuffer;
+    }
+    if (typeof blob.arrayBuffer === 'function') {
+      return blob.arrayBuffer();
+    }
+    throw new Error(`${path} 不是地图资源`);
+  })();
+
+  tbinCache.set(path, promise);
+  promise.catch(() => tbinCache.delete(path));
+  return promise;
+}
+
 export function hasTexture(path: string): boolean {
   return textureCache.has(path);
 }

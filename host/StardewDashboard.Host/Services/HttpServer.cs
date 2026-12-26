@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Xml;
+using System.Xml.Linq;
 using StardewDashboard.Models;
 
 namespace StardewDashboard.Services;
@@ -213,7 +214,7 @@ public sealed class HttpServer : IDisposable
                 return false;
 
             case "save":
-                return await HandleSaveAsync(segments, response).ConfigureAwait(false);
+                return await HandleSaveAsync(segments, request, response).ConfigureAwait(false);
 
             case "asset":
                 await HandleAssetAsync(request, response).ConfigureAwait(false);
@@ -280,7 +281,7 @@ public sealed class HttpServer : IDisposable
         "highestPlayerLimit",
     };
 
-    private async Task<bool> HandleSaveAsync(string[] segments, HttpListenerResponse response)
+    private async Task<bool> HandleSaveAsync(string[] segments, HttpListenerRequest request, HttpListenerResponse response)
     {
         if (segments.Length < 4)
         {
@@ -294,6 +295,30 @@ public sealed class HttpServer : IDisposable
         if (kind == "summary")
         {
             await HandleSaveSummaryAsync(id, response).ConfigureAwait(false);
+            return false;
+        }
+
+        if (kind == "chests")
+        {
+            await HandleSaveChestsAsync(id, response).ConfigureAwait(false);
+            return false;
+        }
+
+        if (kind == "inventory")
+        {
+            await HandleSaveInventoryAsync(id, response).ConfigureAwait(false);
+            return false;
+        }
+
+        if (kind == "farm")
+        {
+            await HandleSaveFarmAsync(id, response).ConfigureAwait(false);
+            return false;
+        }
+
+        if (kind == "edit")
+        {
+            await HandleSaveEditAsync(id, request, response).ConfigureAwait(false);
             return false;
         }
 
@@ -388,6 +413,129 @@ public sealed class HttpServer : IDisposable
 
         return result;
     }
+
+    private async Task HandleSaveChestsAsync(string id, HttpListenerResponse response)
+    {
+        var entry = _saves.Find(id);
+        if (entry?.MainFile is null || !File.Exists(entry.MainFile))
+        {
+            await WriteJsonAsync(response, new { available = false, chests = Array.Empty<ChestDto>() }).ConfigureAwait(false);
+            return;
+        }
+
+        var mainFile = entry.MainFile;
+        try
+        {
+            var chests = await Task.Run(() => SaveInspector.ReadChests(mainFile)).ConfigureAwait(false);
+            await WriteJsonAsync(response, new { available = true, chests }).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            await WriteErrorAsync(response, 500, $"读取箱子数据失败：{ex.Message}").ConfigureAwait(false);
+        }
+    }
+
+    private async Task HandleSaveInventoryAsync(string id, HttpListenerResponse response)
+    {
+        var entry = _saves.Find(id);
+        if (entry?.MainFile is null || !File.Exists(entry.MainFile))
+        {
+            await WriteJsonAsync(response, new { available = false, maxItems = 0, slots = Array.Empty<InventoryItemDto>() }).ConfigureAwait(false);
+            return;
+        }
+
+        var mainFile = entry.MainFile;
+        try
+        {
+            var inventory = await Task.Run(() => SaveInspector.ReadInventory(mainFile)).ConfigureAwait(false);
+            await WriteJsonAsync(response, new { available = true, maxItems = inventory.MaxItems, slots = inventory.Slots }).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            await WriteErrorAsync(response, 500, $"读取物品栏失败：{ex.Message}").ConfigureAwait(false);
+        }
+    }
+
+    private async Task HandleSaveFarmAsync(string id, HttpListenerResponse response)
+    {
+        var entry = _saves.Find(id);
+        if (entry?.MainFile is null || !File.Exists(entry.MainFile))
+        {
+            await WriteJsonAsync(response, new { available = false, buildings = Array.Empty<FarmBuildingDto>() }).ConfigureAwait(false);
+            return;
+        }
+
+        var mainFile = entry.MainFile;
+        try
+        {
+            var buildings = await Task.Run(() => SaveInspector.ReadFarmBuildings(mainFile)).ConfigureAwait(false);
+            await WriteJsonAsync(response, new { available = true, buildings }).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            await WriteErrorAsync(response, 500, $"读取农场建筑失败：{ex.Message}").ConfigureAwait(false);
+        }
+    }
+
+    private async Task HandleSaveEditAsync(string id, HttpListenerRequest request, HttpListenerResponse response)
+    {
+        if (!string.Equals(request.HttpMethod, "POST", StringComparison.OrdinalIgnoreCase))
+        {
+            await WriteErrorAsync(response, 405, "仅支持 POST").ConfigureAwait(false);
+            return;
+        }
+
+        var entry = _saves.Find(id);
+        if (entry?.MainFile is null || !File.Exists(entry.MainFile))
+        {
+            await WriteErrorAsync(response, 404, "找不到存档文件").ConfigureAwait(false);
+            return;
+        }
+
+        SaveEditRequest? payload;
+        try
+        {
+            using var reader = new StreamReader(request.InputStream, Encoding.UTF8);
+            var body = await reader.ReadToEndAsync().ConfigureAwait(false);
+            payload = JsonSerializer.Deserialize<SaveEditRequest>(body, EditJsonOptions);
+        }
+        catch (Exception ex)
+        {
+            await WriteErrorAsync(response, 400, $"请求格式错误：{ex.Message}").ConfigureAwait(false);
+            return;
+        }
+
+        if (payload is null)
+        {
+            await WriteErrorAsync(response, 400, "请求内容为空").ConfigureAwait(false);
+            return;
+        }
+
+        var backupsRoot = _saves.BackupsRoot
+            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "StardewValley", "Backed_Up_Saves");
+
+        try
+        {
+            var backupDir = await Task.Run(() => SaveEditor.Apply(entry.MainFile, entry.InfoFile, backupsRoot, payload))
+                .ConfigureAwait(false);
+            _saves.NotifyChanged();
+            await WriteJsonAsync(response, new { ok = true, backup = backupDir }).ConfigureAwait(false);
+
+        }
+        catch (ArgumentException ex)
+        {
+            await WriteErrorAsync(response, 400, ex.Message).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            await WriteErrorAsync(response, 500, ex.Message).ConfigureAwait(false);
+        }
+    }
+
+    private static readonly JsonSerializerOptions EditJsonOptions = new()
+    {
+        PropertyNameCaseInsensitive = true,
+    };
 
     private async Task HandleAssetAsync(HttpListenerRequest request, HttpListenerResponse response)
     {

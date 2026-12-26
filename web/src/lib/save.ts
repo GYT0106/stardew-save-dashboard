@@ -241,7 +241,11 @@ export function parseFarmer(xml: string): FarmerData {
   const rootKey = Object.keys(doc).find((key) => !key.startsWith('?') && !key.startsWith('@_'));
   const root = (rootKey ? asRecord(doc[rootKey]) : null) ?? {};
 
-  const isMale = root.isMale !== undefined ? bool(root.isMale as Node, true) : text(root.gender as Node) !== 'Female';
+  const isMaleNode = root.isMale as Node;
+  const isMale =
+    isMaleNode !== undefined && !isNil(isMaleNode)
+      ? bool(isMaleNode, true)
+      : text(root.gender as Node) !== 'Female';
 
   const statsNode = asRecord(root.stats as Node);
   const statsFlat = statsNode && statsNode.item !== undefined ? intDict(root.stats as Node) : {};

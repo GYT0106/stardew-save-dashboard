@@ -1,0 +1,249 @@
+using System.Xml.Linq;
+
+namespace StardewDashboard.Services;
+
+public sealed class ChestItemDto
+{
+    public string Name { get; set; } = string.Empty;
+    public string ItemId { get; set; } = string.Empty;
+    public int Stack { get; set; } = 1;
+    public int Quality { get; set; }
+    public string Type { get; set; } = string.Empty;
+}
+
+public sealed class ChestDto
+{
+    public string Kind { get; set; } = "Chest";
+    public string Name { get; set; } = "Chest";
+    public string ItemId { get; set; } = string.Empty;
+    public string Location { get; set; } = string.Empty;
+    public string LocationType { get; set; } = string.Empty;
+    public int TileX { get; set; }
+    public int TileY { get; set; }
+    public List<ChestItemDto> Items { get; set; } = new();
+}
+
+public sealed class InventoryItemDto
+{
+    public string Type { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string ItemId { get; set; } = string.Empty;
+    public int ParentSheetIndex { get; set; } = -1;
+    public int MenuIndex { get; set; } = -1;
+    public int Stack { get; set; } = 1;
+    public int Quality { get; set; }
+    public bool BigCraftable { get; set; }
+}
+
+public sealed class InventoryDto
+{
+    public int MaxItems { get; set; } = 36;
+    public List<InventoryItemDto?> Slots { get; set; } = new();
+}
+
+public sealed class FarmBuildingDto
+{
+    public string Type { get; set; } = string.Empty;
+    public int TileX { get; set; }
+    public int TileY { get; set; }
+    public int TilesWide { get; set; }
+    public int TilesHigh { get; set; }
+}
+
+public static class SaveInspector
+{
+    private const string XsiNamespace = "http://www.w3.org/2001/XMLSchema-instance";
+
+    public static List<ChestDto> ReadChests(string mainFile)
+    {
+        var result = new List<ChestDto>();
+        var doc = XDocument.Load(mainFile, LoadOptions.None);
+
+        foreach (var element in doc.Descendants())
+        {
+            if (element.Name.LocalName != "Object")
+            {
+                continue;
+            }
+
+            if ((string?)element.Attribute(XName.Get("type", XsiNamespace)) != "Chest")
+            {
+                continue;
+            }
+
+            var valueElement = element.Parent;
+            var itemElement = valueElement?.Parent;
+            var objectsElement = itemElement?.Parent;
+
+            if (valueElement?.Name.LocalName != "value" ||
+                itemElement?.Name.LocalName != "item" ||
+                objectsElement?.Name.LocalName != "objects")
+            {
+                continue;
+            }
+
+            if (IsInsideGlobalInventories(objectsElement))
+            {
+                continue;
+            }
+
+            var chest = new ChestDto
+            {
+                Kind = (string?)element.Element("name") ?? "Chest",
+                Name = (string?)element.Element("name") ?? "Chest",
+                ItemId = (string?)element.Element("itemId") ?? string.Empty,
+                Location = ResolveLocationName(objectsElement, out var locationType),
+                LocationType = locationType,
+            };
+
+            var tile = element.Element("tileLocation");
+            if (tile is not null)
+            {
+                chest.TileX = ParseInt((string?)tile.Element("X"));
+                chest.TileY = ParseInt((string?)tile.Element("Y"));
+            }
+
+            var itemsElement = element.Element("items");
+            if (itemsElement is not null)
+            {
+                foreach (var item in itemsElement.Elements())
+                {
+                    chest.Items.Add(new ChestItemDto
+                    {
+                        Name = (string?)item.Element("name") ?? string.Empty,
+                        ItemId = (string?)item.Element("itemId") ?? string.Empty,
+                        Stack = Math.Max(1, ParseInt((string?)item.Element("stack"), 1)),
+                        Quality = ParseInt((string?)item.Element("quality")),
+                        Type = (string?)item.Attribute(XName.Get("type", XsiNamespace)) ?? string.Empty,
+                    });
+                }
+            }
+
+            result.Add(chest);
+        }
+
+        return result;
+    }
+
+    public static InventoryDto ReadInventory(string mainFile)
+    {
+        var result = new InventoryDto();
+        var doc = XDocument.Load(mainFile, LoadOptions.None);
+        var root = doc.Root;
+        var player = root?.Name.LocalName == "SaveGame" ? root.Element("player") : root;
+        if (player is null)
+        {
+            return result;
+        }
+
+        result.MaxItems = ParseInt((string?)player.Element("maxItems"), 36);
+        var itemsElement = player.Element("items");
+        if (itemsElement is null)
+        {
+            return result;
+        }
+
+        foreach (var item in itemsElement.Elements())
+        {
+            var type = (string?)item.Attribute(XName.Get("type", XsiNamespace));
+            if (string.IsNullOrWhiteSpace(type))
+            {
+                result.Slots.Add(null);
+                continue;
+            }
+
+            result.Slots.Add(new InventoryItemDto
+            {
+                Type = type,
+                Name = (string?)item.Element("name") ?? string.Empty,
+                ItemId = (string?)item.Element("itemId") ?? string.Empty,
+                ParentSheetIndex = ParseInt((string?)item.Element("parentSheetIndex"), -1),
+                MenuIndex = ParseInt((string?)item.Element("indexOfMenuItemView"), -1),
+                Stack = Math.Max(1, ParseInt((string?)item.Element("stack"), 1)),
+                Quality = ParseInt((string?)item.Element("quality")),
+                BigCraftable = string.Equals((string?)item.Element("bigCraftable"), "true", StringComparison.OrdinalIgnoreCase),
+            });
+        }
+
+        return result;
+    }
+
+    public static List<FarmBuildingDto> ReadFarmBuildings(string mainFile)
+    {
+        var result = new List<FarmBuildingDto>();
+        var doc = XDocument.Load(mainFile, LoadOptions.None);
+
+        var farm = doc.Descendants()
+            .FirstOrDefault(e => e.Name.LocalName == "GameLocation" &&
+                (string?)e.Attribute(XName.Get("type", XsiNamespace)) == "Farm");
+        var buildings = farm?.Element("buildings");
+        if (buildings is null)
+        {
+            return result;
+        }
+
+        foreach (var building in buildings.Elements("Building"))
+        {
+            var type = (string?)building.Element("buildingType");
+            if (string.IsNullOrWhiteSpace(type))
+            {
+                continue;
+            }
+
+            result.Add(new FarmBuildingDto
+            {
+                Type = type,
+                TileX = ParseInt((string?)building.Element("tileX")),
+                TileY = ParseInt((string?)building.Element("tileY")),
+                TilesWide = ParseInt((string?)building.Element("tilesWide")),
+                TilesHigh = ParseInt((string?)building.Element("tilesHigh")),
+            });
+        }
+
+        return result;
+    }
+
+    private static bool IsInsideGlobalInventories(XElement objectsElement)
+    {
+        for (var ancestor = objectsElement.Parent; ancestor is not null; ancestor = ancestor.Parent)
+        {
+            if (ancestor.Name.LocalName == "globalInventories")
+            {
+                return true;
+            }
+            if (ancestor.Name.LocalName == "GameLocation" || ancestor.Name.LocalName == "SaveGame")
+            {
+                return false;
+            }
+        }
+        return false;
+    }
+
+    private static string ResolveLocationName(XElement objectsElement, out string locationType)
+    {
+        locationType = string.Empty;
+
+        for (var ancestor = objectsElement.Parent; ancestor is not null; ancestor = ancestor.Parent)
+        {
+            if (ancestor.Name.LocalName == "indoors")
+            {
+                locationType = (string?)ancestor.Attribute(XName.Get("type", XsiNamespace)) ?? "Indoors";
+                return locationType;
+            }
+
+            if (ancestor.Name.LocalName == "GameLocation")
+            {
+                locationType = (string?)ancestor.Attribute(XName.Get("type", XsiNamespace)) ?? string.Empty;
+                var name = (string?)ancestor.Element("name");
+                return string.IsNullOrWhiteSpace(name) ? locationType : name;
+            }
+        }
+
+        return string.Empty;
+    }
+
+    private static int ParseInt(string? value, int fallback = 0)
+    {
+        return int.TryParse(value, out var parsed) ? parsed : fallback;
+    }
+}

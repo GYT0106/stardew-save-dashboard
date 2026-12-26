@@ -1,6 +1,11 @@
 const LOCATION_NAMES: Record<string, string> = {
   Farm: '农场',
   FarmHouse: '农舍',
+  Shed: '棚屋',
+  Coop: '鸡舍',
+  Barn: '畜棚',
+  AnimalHouse: '畜棚/鸡舍',
+  SlimeHutch: '史莱姆屋',
   Cellar: '地下室',
   Greenhouse: '温室',
   FarmCave: '农场山洞',
