@@ -57,7 +57,27 @@ export function BirthdayPanel({ farmer, villagers, limit = 8 }: BirthdayPanelPro
         <ul className="list">
           {upcoming.map((item) => (
             <li key={item.villager.id} className="list-item">
-              <Portrait name={item.villager.name} size={48} />
+              <span className="portrait-wrap" tabIndex={0}>
+                <Portrait name={item.villager.name} size={48} />
+                <span className="gift-tip" role="tooltip">
+                  <span className="gift-tip-title">{item.villager.displayName} 喜欢的礼物</span>
+                  {item.villager.loves.length > 0 ? (
+                    <span className="gift-group">
+                      <span className="gift-label love">最爱</span>
+                      <span className="gift-items">{item.villager.loves.join('、')}</span>
+                    </span>
+                  ) : null}
+                  {item.villager.likes.length > 0 ? (
+                    <span className="gift-group">
+                      <span className="gift-label like">喜欢</span>
+                      <span className="gift-items">{item.villager.likes.join('、')}</span>
+                    </span>
+                  ) : null}
+                  {item.villager.loves.length === 0 && item.villager.likes.length === 0 ? (
+                    <span className="gift-items">暂无礼物偏好数据</span>
+                  ) : null}
+                </span>
+              </span>
               <div className="list-item-main">
                 <span className="list-item-title">
                   {item.villager.displayName}

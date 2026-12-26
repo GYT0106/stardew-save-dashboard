@@ -21,7 +21,7 @@ export function OverviewPanel({ farmer }: { farmer: FarmerData }) {
     { label: '累计收入', value: formatGold(farmer.totalMoneyEarned) },
     { label: '游戏时长', value: formatPlaytime(farmer.playtimeMs) },
     { label: '农场名', value: farmer.farmName || '—' },
-    { label: '最爱的食物', value: farmer.favoriteThing || '—' },
+    { label: '最爱', value: farmer.favoriteThing || '—' },
     { label: '配偶', value: farmer.spouse ?? '未婚' },
     { label: '房屋等级', value: HOUSE_LEVELS[farmer.houseUpgradeLevel] ?? `等级 ${farmer.houseUpgradeLevel}` },
     { label: '矿洞最深', value: `${farmer.deepestMineLevel} 层` },

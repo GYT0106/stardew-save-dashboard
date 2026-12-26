@@ -11,6 +11,8 @@ interface RawVillager {
   address?: string;
   occupation?: string;
   description?: string;
+  loves?: string[];
+  likes?: string[];
 }
 
 export interface VillagerInfo {
@@ -23,6 +25,8 @@ export interface VillagerInfo {
   occupation: string;
   description: string;
   hasSchedule: boolean;
+  loves: string[];
+  likes: string[];
 }
 
 const rawVillagers = villagersRaw as RawVillager[];
@@ -40,10 +44,16 @@ export function loadVillagers(): Promise<VillagerInfo[]> {
 }
 
 async function build(): Promise<VillagerInfo[]> {
-  const [names, scheduleFiles] = await Promise.all([
+  const [names, scheduleFiles, objectStrings] = await Promise.all([
     loadXnbJson<Record<string, string>>('Strings/NPCNames.zh-CN.xnb').catch(() => ({}) as Record<string, string>),
     listAssets('Characters/schedules').catch(() => [] as string[]),
+    loadXnbJson<Record<string, string>>('Strings/Objects.zh-CN.xnb').catch(() => ({}) as Record<string, string>),
   ]);
+
+  const translateItem = (raw: string): string => {
+    const key = `${raw.replace(/[^A-Za-z0-9]/g, '')}_Name`;
+    return objectStrings[key] ?? raw;
+  };
 
   const scheduled = new Set(
     scheduleFiles
@@ -65,6 +75,8 @@ async function build(): Promise<VillagerInfo[]> {
       occupation: villager.occupation ?? '',
       description: villager.description ?? '',
       hasSchedule: scheduled.has(villager.name.toLowerCase()),
+      loves: (villager.loves ?? []).map(translateItem),
+      likes: (villager.likes ?? []).map(translateItem),
     }))
     .sort((a, b) => a.displayName.localeCompare(b.displayName, 'zh-Hans-CN'));
 }

@@ -461,6 +461,90 @@ select {
   flex: none;
 }
 
+.portrait-wrap {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  cursor: help;
+  outline: none;
+}
+
+.portrait-wrap:hover .portrait,
+.portrait-wrap:focus .portrait {
+  border-color: var(--accent-dark);
+}
+
+.gift-tip {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 8px);
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 280px;
+  padding: 8px 10px;
+  background: #fbe7b9;
+  border: 2px solid var(--wood-dark);
+  box-shadow: 0 4px 0 rgba(30, 16, 6, 0.4);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.45;
+  white-space: normal;
+  text-align: left;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-4px);
+  transition: opacity 120ms ease, transform 120ms ease, visibility 120ms;
+  pointer-events: none;
+}
+
+.portrait-wrap:hover .gift-tip,
+.portrait-wrap:focus .gift-tip {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+
+.gift-tip-title {
+  padding-bottom: 4px;
+  border-bottom: 1px dashed rgba(122, 83, 48, 0.55);
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.gift-group {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.gift-label {
+  flex: none;
+  margin-top: 1px;
+  padding: 0 6px;
+  border: 2px solid;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.gift-label.love {
+  color: #a12b45;
+  border-color: #a12b45;
+  background: #fbe0e6;
+}
+
+.gift-label.like {
+  color: #2f6b25;
+  border-color: #2f6b25;
+  background: #e3f2d4;
+}
+
+.gift-items {
+  color: var(--ink-soft);
+  word-break: break-word;
+}
+
 /* ---------- 日程 ---------- */
 
 .schedule-controls {
