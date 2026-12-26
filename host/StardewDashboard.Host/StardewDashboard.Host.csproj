@@ -15,4 +15,11 @@
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.*" />
   </ItemGroup>
 
+  <!-- 将前端构建产物嵌入程序集，发布后可打包为单文件 exe -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\web\dist\**\*">
+      <LogicalName>web/%(RecursiveDir)%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+
 </Project>

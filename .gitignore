@@ -10,6 +10,9 @@ node_modules/
 web/dist/
 web/.vite/
 
+# 发布产物
+release/
+
 # 系统与编辑器
 Thumbs.db
 Desktop.ini

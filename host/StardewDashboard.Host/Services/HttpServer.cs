@@ -616,6 +616,19 @@ public sealed class HttpServer : IDisposable
             relative = "index.html";
         }
 
+        var assets = EmbeddedAssets.Value;
+        if (assets.TryGetValue(relative, out var embedded))
+        {
+            await WriteStaticAsync(response, relative, embedded).ConfigureAwait(false);
+            return;
+        }
+
+        if (assets.TryGetValue("index.html", out var embeddedIndex))
+        {
+            await WriteStaticAsync(response, "index.html", embeddedIndex).ConfigureAwait(false);
+            return;
+        }
+
         var root = Path.GetFullPath(_webRoot);
         var full = Path.GetFullPath(Path.Combine(root, relative.Replace('/', Path.DirectorySeparatorChar)));
 
@@ -630,11 +643,47 @@ public sealed class HttpServer : IDisposable
         }
 
         var bytes = await File.ReadAllBytesAsync(full).ConfigureAwait(false);
-        response.ContentType = ContentTypes.TryGetValue(Path.GetExtension(full), out var contentType)
+        await WriteStaticAsync(response, full, bytes).ConfigureAwait(false);
+    }
+
+    private static async Task WriteStaticAsync(HttpListenerResponse response, string pathOrName, byte[] bytes)
+    {
+        response.ContentType = ContentTypes.TryGetValue(Path.GetExtension(pathOrName), out var contentType)
             ? contentType
             : "application/octet-stream";
         response.ContentLength64 = bytes.Length;
         await response.OutputStream.WriteAsync(bytes).ConfigureAwait(false);
+    }
+
+    private static readonly Lazy<Dictionary<string, byte[]>> EmbeddedAssets = new(LoadEmbeddedAssets);
+
+    private static Dictionary<string, byte[]> LoadEmbeddedAssets()
+    {
+        var result = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
+        var assembly = typeof(HttpServer).Assembly;
+
+        foreach (var name in assembly.GetManifestResourceNames())
+        {
+            var normalized = name.Replace('\\', '/');
+            var marker = normalized.IndexOf("web/", StringComparison.OrdinalIgnoreCase);
+            if (marker < 0)
+            {
+                continue;
+            }
+
+            var relative = normalized[(marker + 4)..];
+            using var stream = assembly.GetManifestResourceStream(name);
+            if (stream is null)
+            {
+                continue;
+            }
+
+            using var buffer = new MemoryStream();
+            stream.CopyTo(buffer);
+            result[relative] = buffer.ToArray();
+        }
+
+        return result;
     }
 
     private static async Task WriteJsonAsync(HttpListenerResponse response, object payload)
@@ -674,6 +723,12 @@ public sealed class HttpServer : IDisposable
         if (!string.IsNullOrWhiteSpace(env) && Directory.Exists(env))
         {
             return Path.GetFullPath(env);
+        }
+
+        var published = Path.Combine(AppContext.BaseDirectory, "web");
+        if (File.Exists(Path.Combine(published, "index.html")))
+        {
+            return Path.GetFullPath(published);
         }
 
         var dir = new DirectoryInfo(AppContext.BaseDirectory);

@@ -1,4 +1,6 @@
+using System.IO;
 using System.Windows;
+using Microsoft.Web.WebView2.Core;
 using StardewDashboard.Services;
 
 namespace StardewDashboard;
@@ -19,7 +21,13 @@ public partial class MainWindow : Window
     {
         try
         {
-            await Web.EnsureCoreWebView2Async();
+            // 用户数据放到 LocalAppData，避免 exe 所在目录不可写时 WebView2 初始化失败
+            var userDataFolder = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "StardewDashboard",
+                "WebView2");
+            var environment = await CoreWebView2Environment.CreateAsync(null, userDataFolder);
+            await Web.EnsureCoreWebView2Async(environment);
             Web.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
             Web.CoreWebView2.Settings.AreDevToolsEnabled = true;
             Web.CoreWebView2.Settings.IsStatusBarEnabled = false;
