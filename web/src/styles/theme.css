@@ -1134,53 +1134,110 @@ select {
   white-space: nowrap;
 }
 
-.chest-card-preview,
-.chest-card-match {
+.chest-card-preview {
   font-size: 13px;
   color: var(--ink-soft);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-.chest-card-match {
-  color: #224415;
-  background: #dff0c8;
-  padding: 2px 6px;
-  border: 1px solid rgba(53, 102, 40, 0.4);
-}
-
-.chest-items {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: 6px;
-}
-
-.chest-item {
+.chest-card-icons {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 5px 8px;
-  border: 2px solid rgba(122, 83, 48, 0.28);
-  background: rgba(255, 250, 232, 0.7);
-  font-size: 14px;
+  gap: 3px;
 }
 
-.chest-item.highlight {
+.chest-card-icon {
+  position: relative;
+  display: block;
+  width: 26px;
+  height: 26px;
+  background: rgba(255, 250, 232, 0.9);
+  border: 1px solid rgba(122, 83, 48, 0.35);
+}
+
+.chest-card-icon .quality-star {
+  font-size: 9px;
+  top: 0;
+  left: 1px;
+}
+
+.chest-card-icon .slot-count {
+  font-size: 9px;
+  right: 1px;
+  bottom: 0;
+}
+
+.chest-card-more {
+  font-size: 12px;
+  color: var(--ink-soft);
+  padding-left: 2px;
+}
+
+/* 箱内物品：与原版箱子一致的 12 列图标格 */
+
+.chest-items-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.chest-slot {
+  cursor: default;
+}
+
+.chest-slot.highlight {
   border-color: var(--accent-dark);
   background: #dff0c8;
+  box-shadow: 0 0 0 2px rgba(79, 143, 60, 0.5);
 }
 
-.chest-item-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+/* 物品悬停介绍 */
+
+.item-tooltip {
+  position: fixed;
+  z-index: 400;
+  width: 260px;
+  padding: 8px 10px;
+  background: #f8e4b8;
+  border: 3px solid var(--wood-dark);
+  box-shadow:
+    0 4px 0 rgba(20, 10, 4, 0.4),
+    inset 0 0 0 2px rgba(255, 245, 215, 0.5);
+  pointer-events: none;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.5;
 }
 
-.chest-item-count {
-  flex: none;
+.item-tooltip-name {
+  font-size: 15px;
+  margin-bottom: 2px;
+}
+
+.item-tooltip-name.q1 {
+  color: #6f7f8c;
+}
+
+.item-tooltip-name.q2 {
+  color: #a06a00;
+}
+
+.item-tooltip-name.q3 {
+  color: #7a3fb8;
+}
+
+.item-tooltip-name.q4 {
+  color: #b4531a;
+}
+
+.item-tooltip-desc {
+  color: var(--ink);
+  white-space: pre-wrap;
+}
+
+.item-tooltip-meta {
+  margin-top: 4px;
+  font-size: 12px;
   color: var(--ink-soft);
 }
 
@@ -1258,16 +1315,112 @@ select {
   width: 100%;
 }
 
-.farm-terrain-canvas {
-  display: block;
+.terrain-map-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.terrain-viewport {
+  position: relative;
   width: 640px;
   max-width: 100%;
-  height: auto;
+  height: 480px;
+  overflow: hidden;
+  background: #3d2513;
+  border: 2px solid var(--wood-dark);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.terrain-viewport.compact {
+  width: 420px;
+  height: 320px;
+}
+
+.terrain-viewport.dragging {
+  cursor: grabbing;
+}
+
+.terrain-stage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+.terrain-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
   image-rendering: pixelated;
 }
 
-.farm-map.compact .farm-terrain-canvas {
-  width: 420px;
+.terrain-loading-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.terrain-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #f6e7c4;
+  font-size: 14px;
+}
+
+.terrain-controls {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 6;
+  display: flex;
+  gap: 4px;
+}
+
+.terrain-ctrl {
+  min-width: 30px;
+  height: 30px;
+  padding: 0 6px;
+  font-family: inherit;
+  font-size: 16px;
+  line-height: 1;
+  color: #fff6ea;
+  text-shadow: 1px 1px 0 rgba(60, 28, 8, 0.65);
+  background: linear-gradient(180deg, #c98a4b 0%, #9a5f2b 100%);
+  border: 2px solid var(--wood-dark);
+  box-shadow: inset 0 1px 0 rgba(255, 240, 210, 0.45);
+  cursor: pointer;
+}
+
+.terrain-ctrl:hover {
+  filter: brightness(1.08);
+  border-color: var(--accent-dark);
+}
+
+.terrain-ctrl.wide {
+  font-size: 13px;
+  padding: 0 10px;
+}
+
+.terrain-hint {
+  position: absolute;
+  left: 8px;
+  bottom: 6px;
+  z-index: 5;
+  padding: 2px 6px;
+  font-size: 12px;
+  color: #f6e7c4;
+  background: rgba(40, 22, 8, 0.65);
+  pointer-events: none;
 }
 
 .farm-map-hint {

@@ -27,8 +27,7 @@ type Tab = 'home' | 'stats';
 type EditTarget = 'money' | 'favorite' | 'appearance' | null;
 
 export default function App() {
-  const { state, entries, selected, selectedId, setSelectedId, loading, error, live, lastSync, refresh } =
-    useSaves();
+  const { state, entries, selected, selectedId, setSelectedId, loading, error, refresh } = useSaves();
   const [assets, setAssets] = useState<FarmerAssets | null>(null);
   const [villagers, setVillagers] = useState<VillagerInfo[]>([]);
   const [tab, setTab] = useState<Tab>('home');
@@ -124,14 +123,6 @@ export default function App() {
 
           <div className="topbar-title">
             <h1>星露谷存档仪表盘</h1>
-            <span>自动识别存档 · 实时监听文件变化</span>
-          </div>
-
-          <div className="topbar-status">
-            <span className={`live-dot${live ? '' : ' offline'}`} />
-            <span>{live ? '实时监听中' : '监听连接中'}</span>
-            <span>·</span>
-            <span>同步 {new Date(lastSync).toLocaleTimeString('zh-CN', { hour12: false })}</span>
           </div>
 
           <button type="button" className="btn small" onClick={() => void refresh()}>

@@ -42,6 +42,9 @@ export interface ChestItemDto {
   stack: number;
   quality: number;
   type: string;
+  parentSheetIndex: number;
+  menuIndex: number;
+  bigCraftable: boolean;
 }
 
 export interface ChestDto {
@@ -114,6 +117,7 @@ export interface FarmBuildingDto {
 export interface FarmInfoResponse {
   available: boolean;
   buildings: FarmBuildingDto[];
+  interiorMaps: Record<string, string>;
 }
 
 async function readJson<T>(res: Response): Promise<T> {

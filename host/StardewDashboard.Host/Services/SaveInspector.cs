@@ -9,6 +9,9 @@ public sealed class ChestItemDto
     public int Stack { get; set; } = 1;
     public int Quality { get; set; }
     public string Type { get; set; } = string.Empty;
+    public int ParentSheetIndex { get; set; } = -1;
+    public int MenuIndex { get; set; } = -1;
+    public bool BigCraftable { get; set; }
 }
 
 public sealed class ChestDto
@@ -115,6 +118,9 @@ public static class SaveInspector
                         Stack = Math.Max(1, ParseInt((string?)item.Element("stack"), 1)),
                         Quality = ParseInt((string?)item.Element("quality")),
                         Type = (string?)item.Attribute(XName.Get("type", XsiNamespace)) ?? string.Empty,
+                        ParentSheetIndex = ParseInt((string?)item.Element("parentSheetIndex"), -1),
+                        MenuIndex = ParseInt((string?)item.Element("indexOfMenuItemView"), -1),
+                        BigCraftable = string.Equals((string?)item.Element("bigCraftable"), "true", StringComparison.OrdinalIgnoreCase),
                     });
                 }
             }
@@ -203,6 +209,97 @@ public static class SaveInspector
         return result;
     }
 
+    // 地点键（名称|类型）到游戏室内地图名的映射，用于按真实室内地图展示箱子位置
+    public static Dictionary<string, string> ReadInteriorMaps(string mainFile)
+    {
+        var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var doc = XDocument.Load(mainFile, LoadOptions.None);
+
+        var houseLevel = ParseInt((string?)doc.Root?.Element("player")?.Element("houseUpgradeLevel"));
+        var houseMap = houseLevel >= 2 ? "FarmHouse2" : houseLevel == 1 ? "FarmHouse1" : "FarmHouse";
+
+        foreach (var building in doc.Descendants("Building"))
+        {
+            var type = (string?)building.Element("buildingType");
+            var indoors = building.Element("indoors");
+            if (string.IsNullOrWhiteSpace(type) || indoors is null)
+            {
+                continue;
+            }
+
+            var indoorsType = (string?)indoors.Attribute(XName.Get("type", XsiNamespace));
+            if (string.IsNullOrWhiteSpace(indoorsType))
+            {
+                continue;
+            }
+
+            var mapName = InteriorMapForBuilding(type, houseMap);
+            if (mapName is null)
+            {
+                continue;
+            }
+
+            var indoorsName = (string?)indoors.Element("name");
+            var key = string.IsNullOrWhiteSpace(indoorsName) ? indoorsType : indoorsName;
+            result[$"{key}|{indoorsType}"] = mapName;
+        }
+
+        foreach (var location in doc.Root?.Element("locations")?.Elements("GameLocation") ?? Enumerable.Empty<XElement>())
+        {
+            var type = (string?)location.Attribute(XName.Get("type", XsiNamespace));
+            if (string.IsNullOrWhiteSpace(type))
+            {
+                continue;
+            }
+
+            var mapName = InteriorMapForLocationType(type, houseMap);
+            if (mapName is null)
+            {
+                continue;
+            }
+
+            var name = (string?)location.Element("name");
+            var key = string.IsNullOrWhiteSpace(name) ? type : name;
+            result[$"{key}|{type}"] = mapName;
+            result[$"{type}|{type}"] = mapName;
+        }
+
+        return result;
+    }
+
+    private static string? InteriorMapForBuilding(string buildingType, string houseMap)
+    {
+        return buildingType switch
+        {
+            "Farmhouse" => houseMap,
+            "Coop" => "Coop",
+            "Big Coop" => "Coop2",
+            "Deluxe Coop" => "Coop3",
+            "Barn" => "Barn",
+            "Big Barn" => "Barn2",
+            "Deluxe Barn" => "Barn3",
+            "Shed" => "Shed",
+            "Big Shed" => "Shed2",
+            "Slime Hutch" => "SlimeHutch",
+            "Greenhouse" => "Greenhouse",
+            _ => null,
+        };
+    }
+
+    private static string? InteriorMapForLocationType(string locationType, string houseMap)
+    {
+        return locationType switch
+        {
+            "FarmHouse" => houseMap,
+            "Shed" => "Shed",
+            "SlimeHutch" => "SlimeHutch",
+            "Cellar" => "Cellar",
+            "Greenhouse" => "Greenhouse",
+            "FarmCave" => "FarmCave",
+            _ => null,
+        };
+    }
+
     private static bool IsInsideGlobalInventories(XElement objectsElement)
     {
         for (var ancestor = objectsElement.Parent; ancestor is not null; ancestor = ancestor.Parent)
@@ -228,7 +325,8 @@ public static class SaveInspector
             if (ancestor.Name.LocalName == "indoors")
             {
                 locationType = (string?)ancestor.Attribute(XName.Get("type", XsiNamespace)) ?? "Indoors";
-                return locationType;
+                var indoorsName = (string?)ancestor.Element("name");
+                return string.IsNullOrWhiteSpace(indoorsName) ? locationType : indoorsName;
             }
 
             if (ancestor.Name.LocalName == "GameLocation")

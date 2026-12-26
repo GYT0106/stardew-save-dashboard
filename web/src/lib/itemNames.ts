@@ -66,3 +66,9 @@ export function translateItemName(raw: string, dict: Record<string, string>): st
   const translated = dict[normalizeItemKey(raw)];
   return translated && translated.trim().length > 0 ? translated : raw;
 }
+
+export function translateItemDescription(raw: string, dict: Record<string, string>): string {
+  const key = normalizeItemKey(raw).replace(/_Name$/, '_Description');
+  const translated = dict[key];
+  return translated && translated.trim().length > 0 ? translated : '';
+}

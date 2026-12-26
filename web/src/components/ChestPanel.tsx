@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { fetchChests, fetchFarmInfo, type ChestDto, type FarmBuildingDto } from '../api/client';
 import { farmMapFor } from '../lib/farmMaps';
-import { loadItemNames, translateItemName } from '../lib/itemNames';
+import { loadItemNames, translateItemDescription, translateItemName } from '../lib/itemNames';
 import { locationLabel } from '../lib/locations';
+import { ItemIcon } from './ItemIcon';
 import { LocationMap, type MapChest } from './LocationMap';
 import { Panel } from './Panel';
 
@@ -13,10 +14,16 @@ interface ChestPanelProps {
 }
 
 interface DisplayItem {
+  type: string;
   name: string;
   nameEn: string;
+  itemId: string;
+  parentSheetIndex: number;
+  menuIndex: number;
   stack: number;
   quality: number;
+  bigCraftable: boolean;
+  description: string;
 }
 
 interface DisplayChest {
@@ -42,6 +49,22 @@ const CHEST_KIND_LABEL: Record<string, string> = {
   'Mini-Fridge': '迷你冰箱',
   冰箱: '冰箱',
 };
+
+const QUALITY_CLASS: Record<number, string> = {
+  1: 'q1',
+  2: 'q2',
+  3: 'q3',
+  4: 'q4',
+};
+
+const QUALITY_LABEL: Record<number, string> = {
+  1: '银星',
+  2: '金星',
+  3: '铱星',
+  4: '铱星',
+};
+
+const CHEST_SLOT_COUNT = 36;
 
 function kindLabel(kind: string): string {
   return CHEST_KIND_LABEL[kind] ?? kind;
@@ -73,19 +96,53 @@ function toMapChests(chests: DisplayChest[]): MapChest[] {
   }));
 }
 
+function ItemSlot({
+  item,
+  highlight,
+  onHover,
+  onLeave,
+}: {
+  item: DisplayItem | null;
+  highlight?: boolean;
+  onHover?: (item: DisplayItem, x: number, y: number) => void;
+  onLeave?: () => void;
+}) {
+  if (!item) {
+    return <div className="inventory-slot chest-slot" />;
+  }
+
+  return (
+    <div
+      className={`inventory-slot chest-slot filled${highlight ? ' highlight' : ''}`}
+      onMouseEnter={(event) => onHover?.(item, event.clientX, event.clientY)}
+      onMouseMove={(event) => onHover?.(item, event.clientX, event.clientY)}
+      onMouseLeave={() => onLeave?.()}
+    >
+      <ItemIcon item={item} />
+      {item.quality > 0 ? (
+        <span className={`quality-star ${QUALITY_CLASS[item.quality] ?? 'q1'}`}>★</span>
+      ) : null}
+      {item.stack > 1 ? <span className="slot-count">{item.stack}</span> : null}
+    </div>
+  );
+}
+
 export function ChestPanel({ saveId, whichFarm, houseUpgradeLevel = 0 }: ChestPanelProps) {
   const [chests, setChests] = useState<ChestDto[] | null>(null);
   const [names, setNames] = useState<Record<string, string>>({});
   const [buildings, setBuildings] = useState<FarmBuildingDto[]>([]);
+  const [interiorMaps, setInteriorMaps] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [view, setView] = useState<'map' | 'list'>('list');
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [tooltip, setTooltip] = useState<{ item: DisplayItem; x: number; y: number } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     setChests(null);
     setBuildings([]);
+    setInteriorMaps({});
     setError(null);
     setSelectedKey(null);
 
@@ -99,11 +156,13 @@ export function ChestPanel({ saveId, whichFarm, houseUpgradeLevel = 0 }: ChestPa
       .then((res) => {
         if (!cancelled) {
           setBuildings(res.buildings);
+          setInteriorMaps(res.interiorMaps ?? {});
         }
       })
       .catch(() => {
         if (!cancelled) {
           setBuildings([]);
+          setInteriorMaps({});
         }
       });
 
@@ -141,10 +200,16 @@ export function ChestPanel({ saveId, whichFarm, houseUpgradeLevel = 0 }: ChestPa
       tileX: chest.tileX,
       tileY: chest.tileY,
       items: chest.items.map((item) => ({
+        type: item.type,
         name: translateItemName(item.name, names),
         nameEn: item.name,
+        itemId: item.itemId,
+        parentSheetIndex: item.parentSheetIndex,
+        menuIndex: item.menuIndex,
         stack: item.stack,
         quality: item.quality,
+        bigCraftable: item.bigCraftable,
+        description: translateItemDescription(item.name, names),
       })),
       totalStack: chest.items.reduce((total, item) => total + item.stack, 0),
     }));
@@ -198,6 +263,22 @@ export function ChestPanel({ saveId, whichFarm, houseUpgradeLevel = 0 }: ChestPa
         (chest) => chest.location === selected.location && chest.locationType === selected.locationType,
       )
     : [];
+
+  const interiorMapFor = (location: string, locationType: string): string | null => {
+    const key = `${location}|${locationType}`;
+    return interiorMaps[key] ?? interiorMaps[`${locationType}|${locationType}`] ?? null;
+  };
+
+  const handleHover = (item: DisplayItem, x: number, y: number): void => {
+    setTooltip({ item, x, y });
+  };
+
+  const modalSlots: (DisplayItem | null)[] = selected ? [...selected.items] : [];
+  if (selected) {
+    while (modalSlots.length < CHEST_SLOT_COUNT || modalSlots.length % 12 !== 0) {
+      modalSlots.push(null);
+    }
+  }
 
   return (
     <Panel title="箱子与物品" extra={chests ? `存档中共有 ${chests.length} 个箱子` : '读取中…'}>
@@ -255,9 +336,9 @@ export function ChestPanel({ saveId, whichFarm, houseUpgradeLevel = 0 }: ChestPa
                 selectedKey={selectedKey}
                 onSelect={setSelectedKey}
                 farmMap={farmMap}
-                whichFarm={whichFarm}
                 buildings={buildings}
                 houseUpgradeLevel={houseUpgradeLevel}
+                interiorMapName={interiorMapFor(group.location, group.locationType)}
               />
             </div>
           ))}
@@ -267,6 +348,7 @@ export function ChestPanel({ saveId, whichFarm, houseUpgradeLevel = 0 }: ChestPa
           {filtered.map((entry) => {
             const chest = entry.chest;
             const matched = entry.matched;
+            const preview = matched ?? chest.items;
             return (
               <button
                 key={chest.key}
@@ -284,18 +366,24 @@ export function ChestPanel({ saveId, whichFarm, houseUpgradeLevel = 0 }: ChestPa
                   </div>
                   <span className="badge">{chest.items.length} 种</span>
                 </div>
-                {matched ? (
-                  <div className="chest-card-match">
-                    包含：{matched.map((item) => item.name).join('、')}
-                  </div>
+                {preview.length === 0 ? (
+                  <div className="chest-card-preview">空箱子</div>
                 ) : (
-                  <div className="chest-card-preview">
-                    {chest.items.length === 0
-                      ? '空箱子'
-                      : chest.items
-                          .slice(0, 4)
-                          .map((item) => item.name)
-                          .join('、') + (chest.items.length > 4 ? '…' : '')}
+                  <div className="chest-card-icons">
+                    {preview.slice(0, 8).map((item, index) => (
+                      <span
+                        key={`${item.nameEn}-${index}`}
+                        className="chest-card-icon"
+                        title={`${item.name} ×${item.stack}`}
+                      >
+                        <ItemIcon item={item} />
+                        {item.quality > 0 ? (
+                          <span className={`quality-star ${QUALITY_CLASS[item.quality] ?? 'q1'}`}>★</span>
+                        ) : null}
+                        {item.stack > 1 ? <span className="slot-count">{item.stack}</span> : null}
+                      </span>
+                    ))}
+                    {preview.length > 8 ? <span className="chest-card-more">+{preview.length - 8}</span> : null}
                   </div>
                 )}
               </button>
@@ -330,9 +418,9 @@ export function ChestPanel({ saveId, whichFarm, houseUpgradeLevel = 0 }: ChestPa
                 selectedKey={selectedKey}
                 onSelect={setSelectedKey}
                 farmMap={farmMap}
-                whichFarm={whichFarm}
                 buildings={buildings}
                 houseUpgradeLevel={houseUpgradeLevel}
+                interiorMapName={interiorMapFor(selected.location, selected.locationType)}
                 compact
               />
             </div>
@@ -340,24 +428,46 @@ export function ChestPanel({ saveId, whichFarm, houseUpgradeLevel = 0 }: ChestPa
             {selected.items.length === 0 ? (
               <p className="empty">这个箱子是空的</p>
             ) : (
-              <div className="chest-items">
-                {selected.items.map((item, index) => {
+              <div className="chest-items-grid">
+                {modalSlots.map((item, index) => {
                   const highlight =
+                    item !== null &&
                     keyword.length > 0 &&
-                    (item.name.toLowerCase().includes(keyword) || item.nameEn.toLowerCase().includes(keyword));
+                    (item.name.toLowerCase().includes(keyword) ||
+                      item.nameEn.toLowerCase().includes(keyword));
                   return (
-                    <div
-                      key={`${item.nameEn}-${index}`}
-                      className={`chest-item${highlight ? ' highlight' : ''}`}
-                      title={item.nameEn}
-                    >
-                      <span className="chest-item-name">{item.name}</span>
-                      <span className="chest-item-count">×{item.stack}</span>
-                    </div>
+                    <ItemSlot
+                      key={index}
+                      item={item}
+                      highlight={highlight}
+                      onHover={handleHover}
+                      onLeave={() => setTooltip(null)}
+                    />
                   );
                 })}
               </div>
             )}
+          </div>
+        </div>
+      ) : null}
+
+      {tooltip ? (
+        <div
+          className="item-tooltip"
+          style={{
+            left: Math.min(tooltip.x + 18, window.innerWidth - 280),
+            top: Math.min(tooltip.y + 18, window.innerHeight - 150),
+          }}
+        >
+          <div className={`item-tooltip-name${tooltip.item.quality > 0 ? ` ${QUALITY_CLASS[tooltip.item.quality] ?? 'q1'}` : ''}`}>
+            {tooltip.item.name}
+            {tooltip.item.quality > 0 ? `（${QUALITY_LABEL[tooltip.item.quality] ?? ''}）` : ''}
+          </div>
+          {tooltip.item.description ? (
+            <div className="item-tooltip-desc">{tooltip.item.description}</div>
+          ) : null}
+          <div className="item-tooltip-meta">
+            ×{tooltip.item.stack} · {tooltip.item.nameEn}
           </div>
         </div>
       ) : null}

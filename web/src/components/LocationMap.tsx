@@ -1,6 +1,6 @@
 import type { FarmBuildingDto } from '../api/client';
 import type { FarmMapInfo } from '../lib/farmMaps';
-import { FarmTerrainMap } from './FarmTerrainMap';
+import { TerrainMap } from './TerrainMap';
 
 export interface MapChest {
   key: string;
@@ -18,39 +18,25 @@ interface LocationMapProps {
   selectedKey?: string | null;
   onSelect: (key: string) => void;
   farmMap: FarmMapInfo | null;
-  whichFarm?: string;
   buildings?: FarmBuildingDto[];
   houseUpgradeLevel?: number;
+  interiorMapName?: string | null;
   compact?: boolean;
 }
 
-export function LocationMap({
-  location,
+function GridMap({
   locationLabelText,
   chests,
   selectedKey,
   onSelect,
-  farmMap,
-  whichFarm,
-  buildings = [],
-  houseUpgradeLevel = 0,
-  compact = false,
-}: LocationMapProps) {
-  if (farmMap && location === 'Farm') {
-    return (
-      <FarmTerrainMap
-        whichFarm={whichFarm}
-        buildings={buildings}
-        houseUpgradeLevel={houseUpgradeLevel}
-        farmMap={farmMap}
-        chests={chests}
-        selectedKey={selectedKey}
-        onSelect={onSelect}
-        compact={compact}
-      />
-    );
-  }
-
+  compact,
+}: {
+  locationLabelText: string;
+  chests: MapChest[];
+  selectedKey?: string | null;
+  onSelect: (key: string) => void;
+  compact?: boolean;
+}) {
   const maxX = chests.reduce((max, chest) => Math.max(max, chest.x), 0);
   const maxY = chests.reduce((max, chest) => Math.max(max, chest.y), 0);
   const cols = Math.max(24, Math.ceil((maxX + 5) / 4) * 4);
@@ -119,5 +105,70 @@ export function LocationMap({
       </svg>
       <span className="grid-map-hint">网格每格代表 1 格地砖，每 4 格加粗分界</span>
     </div>
+  );
+}
+
+export function LocationMap({
+  location,
+  locationLabelText,
+  chests,
+  selectedKey,
+  onSelect,
+  farmMap,
+  buildings = [],
+  houseUpgradeLevel = 0,
+  interiorMapName,
+  compact = false,
+}: LocationMapProps) {
+  if (farmMap && location === 'Farm') {
+    return (
+      <TerrainMap
+        kind="farm"
+        mapName={farmMap.mapName}
+        buildings={buildings}
+        houseUpgradeLevel={houseUpgradeLevel}
+        chests={chests}
+        selectedKey={selectedKey}
+        onSelect={onSelect}
+        compact={compact}
+        fallbackImage={farmMap.image}
+        fallbackCols={farmMap.cols}
+        fallbackRows={farmMap.rows}
+        caption="真实存档地图：游戏内农场地形 + 存档中的建筑与箱子"
+      />
+    );
+  }
+
+  if (interiorMapName) {
+    return (
+      <TerrainMap
+        kind="interior"
+        mapName={interiorMapName}
+        chests={chests}
+        selectedKey={selectedKey}
+        onSelect={onSelect}
+        compact={compact}
+        caption="真实存档地图：游戏内室内地图 + 存档中的箱子"
+        renderFallback={() => (
+          <GridMap
+            locationLabelText={locationLabelText}
+            chests={chests}
+            selectedKey={selectedKey}
+            onSelect={onSelect}
+            compact={compact}
+          />
+        )}
+      />
+    );
+  }
+
+  return (
+    <GridMap
+      locationLabelText={locationLabelText}
+      chests={chests}
+      selectedKey={selectedKey}
+      onSelect={onSelect}
+      compact={compact}
+    />
   );
 }

@@ -461,15 +461,25 @@ public sealed class HttpServer : IDisposable
         var entry = _saves.Find(id);
         if (entry?.MainFile is null || !File.Exists(entry.MainFile))
         {
-            await WriteJsonAsync(response, new { available = false, buildings = Array.Empty<FarmBuildingDto>() }).ConfigureAwait(false);
+            await WriteJsonAsync(response, new
+            {
+                available = false,
+                buildings = Array.Empty<FarmBuildingDto>(),
+                interiorMaps = new Dictionary<string, string>(),
+            }).ConfigureAwait(false);
             return;
         }
 
         var mainFile = entry.MainFile;
         try
         {
-            var buildings = await Task.Run(() => SaveInspector.ReadFarmBuildings(mainFile)).ConfigureAwait(false);
-            await WriteJsonAsync(response, new { available = true, buildings }).ConfigureAwait(false);
+            var (buildings, interiorMaps) = await Task.Run(() =>
+            {
+                var b = SaveInspector.ReadFarmBuildings(mainFile);
+                var m = SaveInspector.ReadInteriorMaps(mainFile);
+                return (b, m);
+            }).ConfigureAwait(false);
+            await WriteJsonAsync(response, new { available = true, buildings, interiorMaps }).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
