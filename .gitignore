@@ -1,0 +1,17 @@
+# .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+
+# Node / 前端构建产物
+node_modules/
+web/dist/
+web/.vite/
+
+# 系统与编辑器
+Thumbs.db
+Desktop.ini
+.DS_Store
+*.log

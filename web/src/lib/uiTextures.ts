@@ -1,0 +1,40 @@
+import { loadTexture } from './xnb';
+
+let initialized = false;
+
+function crop(source: HTMLCanvasElement, x: number, y: number, width: number, height: number): string {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    return '';
+  }
+  ctx.drawImage(source, x, y, width, height, 0, 0, width, height);
+  return canvas.toDataURL('image/png');
+}
+
+export async function initUiTextures(): Promise<void> {
+  if (initialized) {
+    return;
+  }
+  initialized = true;
+
+  try {
+    const [letter, textBox, dayBackground, panorama] = await Promise.all([
+      loadTexture('LooseSprites/letterBG.xnb'),
+      loadTexture('LooseSprites/textBox.xnb'),
+      loadTexture('LooseSprites/daybg.xnb'),
+      loadTexture('LooseSprites/stardewPanorama.xnb'),
+    ]);
+
+    const root = document.documentElement;
+    root.style.setProperty('--tex-parchment', `url(${crop(letter, 0, 0, 320, 128)})`);
+    root.style.setProperty('--tex-textbox', `url(${textBox.toDataURL('image/png')})`);
+    root.style.setProperty('--tex-daybg', `url(${dayBackground.toDataURL('image/png')})`);
+    root.style.setProperty('--tex-panorama', `url(${panorama.toDataURL('image/png')})`);
+    root.dataset.textures = 'ready';
+  } catch (error) {
+    console.warn('界面贴图加载失败，回退到纯 CSS 主题', error);
+  }
+}

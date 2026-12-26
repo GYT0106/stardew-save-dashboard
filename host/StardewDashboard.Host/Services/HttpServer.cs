@@ -1,0 +1,705 @@
+using System.Diagnostics;
+using System.IO;
+using System.Net;
+using System.Text;
+using System.Text.Json;
+using System.Threading;
+using System.Xml;
+using StardewDashboard.Models;
+
+namespace StardewDashboard.Services;
+
+public sealed class HttpServer : IDisposable
+{
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+    };
+
+    private static readonly Dictionary<string, string> ContentTypes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        [".html"] = "text/html; charset=utf-8",
+        [".js"] = "text/javascript; charset=utf-8",
+        [".mjs"] = "text/javascript; charset=utf-8",
+        [".css"] = "text/css; charset=utf-8",
+        [".json"] = "application/json; charset=utf-8",
+        [".map"] = "application/json; charset=utf-8",
+        [".png"] = "image/png",
+        [".jpg"] = "image/jpeg",
+        [".jpeg"] = "image/jpeg",
+        [".gif"] = "image/gif",
+        [".svg"] = "image/svg+xml",
+        [".webp"] = "image/webp",
+        [".ico"] = "image/x-icon",
+        [".woff"] = "font/woff",
+        [".woff2"] = "font/woff2",
+        [".ttf"] = "font/ttf",
+        [".otf"] = "font/otf",
+        [".txt"] = "text/plain; charset=utf-8",
+        [".wasm"] = "application/wasm",
+    };
+
+    private readonly HttpListener _listener = new();
+    private readonly SaveStore _saves = new();
+    private readonly GameInstall? _game;
+    private readonly string _webRoot;
+    private readonly List<SseClient> _clients = new();
+    private readonly object _clientsGate = new();
+    private readonly CancellationTokenSource _cts = new();
+    private readonly int _port;
+
+    private HttpServer(int port, string webRoot, GameInstall? game)
+    {
+        _port = port;
+        _webRoot = webRoot;
+        _game = game;
+        _listener.Prefixes.Add($"http://127.0.0.1:{port}/");
+        _saves.Changed += OnSavesChanged;
+    }
+
+    public string BaseUrl => $"http://127.0.0.1:{_port}/";
+
+    public static HttpServer? TryStart()
+    {
+        var webRoot = ResolveWebRoot();
+        var game = GameLocator.Find();
+
+        for (var port = 51880; port < 51900; port++)
+        {
+            var server = new HttpServer(port, webRoot, game);
+            try
+            {
+                server._listener.Start();
+                _ = server.AcceptLoopAsync(server._cts.Token);
+                TryWriteUrlFile(server.BaseUrl);
+                return server;
+            }
+            catch
+            {
+                server.Dispose();
+            }
+        }
+
+        return null;
+    }
+
+    public void Dispose()
+    {
+        try
+        {
+            _cts.Cancel();
+        }
+        catch
+        {
+            // ignored
+        }
+
+        _saves.Changed -= OnSavesChanged;
+        _saves.Dispose();
+
+        List<SseClient> clients;
+        lock (_clientsGate)
+        {
+            clients = _clients.ToList();
+            _clients.Clear();
+        }
+
+        foreach (var client in clients)
+        {
+            try
+            {
+                client.Response.Abort();
+            }
+            catch
+            {
+                // ignored
+            }
+        }
+
+        try
+        {
+            _listener.Close();
+        }
+        catch
+        {
+            // ignored
+        }
+
+        _cts.Dispose();
+    }
+
+    private async Task AcceptLoopAsync(CancellationToken token)
+    {
+        while (!token.IsCancellationRequested)
+        {
+            HttpListenerContext context;
+            try
+            {
+                context = await _listener.GetContextAsync().ConfigureAwait(false);
+            }
+            catch
+            {
+                break;
+            }
+
+            _ = Task.Run(() => HandleAsync(context, token), token);
+        }
+    }
+
+    private async Task HandleAsync(HttpListenerContext context, CancellationToken token)
+    {
+        var request = context.Request;
+        var response = context.Response;
+        var keepOpen = false;
+
+        try
+        {
+            var rawPath = request.Url?.AbsolutePath ?? "/";
+            var path = Uri.UnescapeDataString(rawPath);
+
+            if (path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase))
+            {
+                keepOpen = await HandleApiAsync(path, request, response, token).ConfigureAwait(false);
+            }
+            else
+            {
+                await ServeStaticAsync(path, response).ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex)
+        {
+            if (!keepOpen)
+            {
+                try
+                {
+                    await WriteErrorAsync(response, 500, ex.Message).ConfigureAwait(false);
+                }
+                catch
+                {
+                    // ignored
+                }
+            }
+        }
+        finally
+        {
+            if (!keepOpen)
+            {
+                try
+                {
+                    response.Close();
+                }
+                catch
+                {
+                    // ignored
+                }
+            }
+        }
+    }
+
+    private async Task<bool> HandleApiAsync(string path, HttpListenerRequest request, HttpListenerResponse response, CancellationToken token)
+    {
+        response.Headers["Cache-Control"] = "no-store";
+
+        var segments = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
+
+        switch (segments.Length >= 2 ? segments[1].ToLowerInvariant() : string.Empty)
+        {
+            case "state":
+                await WriteJsonAsync(response, BuildState()).ConfigureAwait(false);
+                return false;
+
+            case "ping":
+                await WriteJsonAsync(response, new { ok = true, revision = _saves.Revision }).ConfigureAwait(false);
+                return false;
+
+            case "save":
+                return await HandleSaveAsync(segments, response).ConfigureAwait(false);
+
+            case "asset":
+                await HandleAssetAsync(request, response).ConfigureAwait(false);
+                return false;
+
+            case "assets":
+                await HandleAssetListAsync(request, response).ConfigureAwait(false);
+                return false;
+
+            case "events":
+                await HandleEventsAsync(response, token).ConfigureAwait(false);
+                return true;
+
+            case "open":
+                await HandleOpenAsync(request, response).ConfigureAwait(false);
+                return false;
+
+            default:
+                await WriteErrorAsync(response, 404, "unknown api").ConfigureAwait(false);
+                return false;
+        }
+    }
+
+    private StateDto BuildState()
+    {
+        return new StateDto
+        {
+            Game = new GameDto
+            {
+                Root = _game?.Root,
+                ContentDir = _game?.ContentDir,
+                HasAssets = _game is not null,
+            },
+            SavesRoot = _saves.SavesRoot,
+            BackupsRoot = _saves.BackupsRoot,
+            Saves = _saves.List(),
+            Revision = _saves.Revision,
+            ServerTimeUnixMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+            WebRoot = _webRoot,
+        };
+    }
+
+    private static readonly HashSet<string> SummaryFields = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "currentSeason",
+        "dayOfMonth",
+        "year",
+        "isRaining",
+        "isSnowing",
+        "isLightning",
+        "isDebrisWeather",
+        "weatherForTomorrow",
+        "whichFarm",
+        "goldenWalnutsFound",
+        "farmPerfect",
+        "dailyLuck",
+        "countdownToWedding",
+        "weddingToday",
+        "gameVersion",
+        "uniqueIDForThisGame",
+        "lostBooksFound",
+        "mine_lowestLevelReached",
+        "skullCavesDifficulty",
+        "highestPlayerLimit",
+    };
+
+    private async Task<bool> HandleSaveAsync(string[] segments, HttpListenerResponse response)
+    {
+        if (segments.Length < 4)
+        {
+            await WriteErrorAsync(response, 400, "bad save request").ConfigureAwait(false);
+            return false;
+        }
+
+        var id = segments[2];
+        var kind = segments[3].ToLowerInvariant();
+
+        if (kind == "summary")
+        {
+            await HandleSaveSummaryAsync(id, response).ConfigureAwait(false);
+            return false;
+        }
+
+        var entry = _saves.Find(id);
+
+        if (entry is null)
+        {
+            await WriteErrorAsync(response, 404, "save not found").ConfigureAwait(false);
+            return false;
+        }
+
+        var file = kind switch
+        {
+            "info" => entry.InfoFile,
+            "main" => entry.MainFile,
+            _ => null,
+        };
+
+        if (file is null || !File.Exists(file))
+        {
+            await WriteErrorAsync(response, 404, "save file not found").ConfigureAwait(false);
+            return false;
+        }
+
+        var bytes = await File.ReadAllBytesAsync(file).ConfigureAwait(false);
+        response.ContentType = "text/plain; charset=utf-8";
+        response.ContentLength64 = bytes.Length;
+        await response.OutputStream.WriteAsync(bytes).ConfigureAwait(false);
+        return false;
+    }
+
+    private async Task HandleSaveSummaryAsync(string id, HttpListenerResponse response)
+    {
+        var entry = _saves.Find(id);
+        if (entry?.MainFile is null || !File.Exists(entry.MainFile))
+        {
+            await WriteJsonAsync(response, new { available = false, fields = new Dictionary<string, string>() }).ConfigureAwait(false);
+            return;
+        }
+
+        var mainFile = entry.MainFile;
+        var fields = await Task.Run(() => ReadRootFields(mainFile)).ConfigureAwait(false);
+        await WriteJsonAsync(response, new { available = true, fields }).ConfigureAwait(false);
+    }
+
+    private static Dictionary<string, string> ReadRootFields(string file)
+    {
+        var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        try
+        {
+            using var stream = File.OpenRead(file);
+            using var reader = XmlReader.Create(stream, new XmlReaderSettings
+            {
+                IgnoreWhitespace = true,
+                DtdProcessing = DtdProcessing.Ignore,
+                XmlResolver = null,
+            });
+
+            reader.MoveToContent();
+            if (reader.NodeType != XmlNodeType.Element || reader.IsEmptyElement)
+            {
+                return result;
+            }
+
+            reader.Read();
+
+            while (reader.NodeType != XmlNodeType.EndElement && reader.NodeType != XmlNodeType.None)
+            {
+                if (reader.NodeType == XmlNodeType.Element && reader.Depth == 1)
+                {
+                    var name = reader.LocalName;
+                    if (SummaryFields.Contains(name) && !reader.IsEmptyElement)
+                    {
+                        result[name] = reader.ReadElementContentAsString();
+                    }
+                    else
+                    {
+                        reader.Skip();
+                    }
+                }
+                else
+                {
+                    reader.Read();
+                }
+            }
+        }
+        catch
+        {
+            // partially read is fine
+        }
+
+        return result;
+    }
+
+    private async Task HandleAssetAsync(HttpListenerRequest request, HttpListenerResponse response)
+    {
+        var rel = request.QueryString["path"];
+        if (_game is null || string.IsNullOrWhiteSpace(rel))
+        {
+            await WriteErrorAsync(response, 404, "asset not available").ConfigureAwait(false);
+            return;
+        }
+
+        if (!rel.EndsWith(".xnb", StringComparison.OrdinalIgnoreCase))
+        {
+            await WriteErrorAsync(response, 400, "only .xnb assets are served").ConfigureAwait(false);
+            return;
+        }
+
+        var full = ResolveContentPath(rel);
+        if (full is null || !File.Exists(full))
+        {
+            await WriteErrorAsync(response, 404, "asset not found").ConfigureAwait(false);
+            return;
+        }
+
+        var bytes = await File.ReadAllBytesAsync(full).ConfigureAwait(false);
+        response.ContentType = "application/octet-stream";
+        response.ContentLength64 = bytes.Length;
+        await response.OutputStream.WriteAsync(bytes).ConfigureAwait(false);
+    }
+
+    private async Task HandleAssetListAsync(HttpListenerRequest request, HttpListenerResponse response)
+    {
+        var rel = request.QueryString["dir"];
+        if (_game is null || string.IsNullOrWhiteSpace(rel))
+        {
+            await WriteJsonAsync(response, new { files = Array.Empty<string>() }).ConfigureAwait(false);
+            return;
+        }
+
+        var dir = ResolveContentPath(rel);
+        if (dir is null || !Directory.Exists(dir))
+        {
+            await WriteJsonAsync(response, new { files = Array.Empty<string>() }).ConfigureAwait(false);
+            return;
+        }
+
+        var files = Directory.GetFiles(dir, "*.xnb")
+            .Select(Path.GetFileName)
+            .Where(name => !string.IsNullOrEmpty(name))
+            .Select(name => name!)
+            .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+        await WriteJsonAsync(response, new { files }).ConfigureAwait(false);
+    }
+
+    private string? ResolveContentPath(string relative)
+    {
+        if (_game is null)
+        {
+            return null;
+        }
+
+        var normalized = relative.Replace('\\', '/').TrimStart('/');
+        if (normalized.Length == 0 || normalized.Contains("..", StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var root = Path.GetFullPath(_game.ContentDir);
+        var full = Path.GetFullPath(Path.Combine(root, normalized.Replace('/', Path.DirectorySeparatorChar)));
+
+        if (!full.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        return full;
+    }
+
+    private async Task HandleOpenAsync(HttpListenerRequest request, HttpListenerResponse response)
+    {
+        var target = request.QueryString["path"];
+        var id = request.QueryString["id"];
+
+        string? dir = null;
+        if (!string.IsNullOrWhiteSpace(id))
+        {
+            dir = _saves.Find(id)?.Dir;
+        }
+        else if (!string.IsNullOrWhiteSpace(target))
+        {
+            var full = Path.GetFullPath(target);
+            var allowed = new List<string>();
+            if (_saves.SavesRoot is not null)
+            {
+                allowed.Add(Path.GetFullPath(_saves.SavesRoot));
+            }
+
+            if (_game is not null)
+            {
+                allowed.Add(Path.GetFullPath(_game.Root));
+            }
+
+            if (allowed.Any(root => full.StartsWith(root, StringComparison.OrdinalIgnoreCase)))
+            {
+                dir = full;
+            }
+        }
+
+        if (dir is null || !Directory.Exists(dir))
+        {
+            await WriteErrorAsync(response, 404, "folder not found").ConfigureAwait(false);
+            return;
+        }
+
+        try
+        {
+            Process.Start(new ProcessStartInfo("explorer.exe", $"\"{dir}\"") { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            await WriteErrorAsync(response, 500, ex.Message).ConfigureAwait(false);
+            return;
+        }
+
+        await WriteJsonAsync(response, new { ok = true }).ConfigureAwait(false);
+    }
+
+    private async Task HandleEventsAsync(HttpListenerResponse response, CancellationToken token)
+    {
+        response.ContentType = "text/event-stream";
+        response.Headers["Cache-Control"] = "no-store";
+        response.SendChunked = true;
+
+        var client = new SseClient(response);
+        lock (_clientsGate)
+        {
+            _clients.Add(client);
+        }
+
+        await SendEventAsync(client, JsonSerializer.Serialize(new { type = "hello", revision = _saves.Revision }, JsonOptions))
+            .ConfigureAwait(false);
+
+        try
+        {
+            while (!token.IsCancellationRequested)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(20), token).ConfigureAwait(false);
+                await SendRawAsync(client, ": keep-alive\n\n").ConfigureAwait(false);
+            }
+        }
+        catch
+        {
+            // client disconnected or server stopping
+        }
+        finally
+        {
+            lock (_clientsGate)
+            {
+                _clients.Remove(client);
+            }
+
+            try
+            {
+                response.Close();
+            }
+            catch
+            {
+                // ignored
+            }
+        }
+    }
+
+    private void OnSavesChanged()
+    {
+        var payload = JsonSerializer.Serialize(new { type = "saves-changed", revision = _saves.Revision }, JsonOptions);
+
+        List<SseClient> targets;
+        lock (_clientsGate)
+        {
+            targets = _clients.ToList();
+        }
+
+        foreach (var client in targets)
+        {
+            _ = SendEventAsync(client, payload);
+        }
+    }
+
+    private static async Task SendEventAsync(SseClient client, string json)
+    {
+        await SendRawAsync(client, $"data: {json}\n\n").ConfigureAwait(false);
+    }
+
+    private static async Task SendRawAsync(SseClient client, string text)
+    {
+        try
+        {
+            await client.Lock.WaitAsync().ConfigureAwait(false);
+            var bytes = Encoding.UTF8.GetBytes(text);
+            await client.Response.OutputStream.WriteAsync(bytes).ConfigureAwait(false);
+            await client.Response.OutputStream.FlushAsync().ConfigureAwait(false);
+        }
+        catch
+        {
+            // client gone
+        }
+        finally
+        {
+            try
+            {
+                client.Lock.Release();
+            }
+            catch
+            {
+                // ignored
+            }
+        }
+    }
+
+    private async Task ServeStaticAsync(string path, HttpListenerResponse response)
+    {
+        var relative = path.TrimStart('/');
+        if (relative.Length == 0)
+        {
+            relative = "index.html";
+        }
+
+        var root = Path.GetFullPath(_webRoot);
+        var full = Path.GetFullPath(Path.Combine(root, relative.Replace('/', Path.DirectorySeparatorChar)));
+
+        if (!full.StartsWith(root, StringComparison.OrdinalIgnoreCase) || !File.Exists(full))
+        {
+            full = Path.Combine(root, "index.html");
+            if (!File.Exists(full))
+            {
+                await WriteErrorAsync(response, 404, "web assets missing").ConfigureAwait(false);
+                return;
+            }
+        }
+
+        var bytes = await File.ReadAllBytesAsync(full).ConfigureAwait(false);
+        response.ContentType = ContentTypes.TryGetValue(Path.GetExtension(full), out var contentType)
+            ? contentType
+            : "application/octet-stream";
+        response.ContentLength64 = bytes.Length;
+        await response.OutputStream.WriteAsync(bytes).ConfigureAwait(false);
+    }
+
+    private static async Task WriteJsonAsync(HttpListenerResponse response, object payload)
+    {
+        var json = JsonSerializer.Serialize(payload, JsonOptions);
+        var bytes = Encoding.UTF8.GetBytes(json);
+        response.ContentType = "application/json; charset=utf-8";
+        response.ContentLength64 = bytes.Length;
+        await response.OutputStream.WriteAsync(bytes).ConfigureAwait(false);
+    }
+
+    private static async Task WriteErrorAsync(HttpListenerResponse response, int status, string message)
+    {
+        response.StatusCode = status;
+        var bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { error = message }, JsonOptions));
+        response.ContentType = "application/json; charset=utf-8";
+        response.ContentLength64 = bytes.Length;
+        await response.OutputStream.WriteAsync(bytes).ConfigureAwait(false);
+    }
+
+    private static void TryWriteUrlFile(string baseUrl)
+    {
+        try
+        {
+            var path = Path.Combine(Path.GetTempPath(), "sdv-dashboard.url");
+            File.WriteAllText(path, baseUrl);
+        }
+        catch
+        {
+            // 调试辅助，失败无影响
+        }
+    }
+
+    private static string ResolveWebRoot()
+    {
+        var env = Environment.GetEnvironmentVariable("SDV_DASHBOARD_WEB");
+        if (!string.IsNullOrWhiteSpace(env) && Directory.Exists(env))
+        {
+            return Path.GetFullPath(env);
+        }
+
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null)
+        {
+            var candidate = Path.Combine(dir.FullName, "web", "dist");
+            if (File.Exists(Path.Combine(candidate, "index.html")))
+            {
+                return Path.GetFullPath(candidate);
+            }
+
+            dir = dir.Parent;
+        }
+
+        return Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "web", "dist"));
+    }
+
+    private sealed class SseClient
+    {
+        public SseClient(HttpListenerResponse response)
+        {
+            Response = response;
+        }
+
+        public HttpListenerResponse Response { get; }
+
+        public SemaphoreSlim Lock { get; } = new(1, 1);
+    }
+}

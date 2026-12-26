@@ -1,0 +1,22 @@
+<Window x:Class="StardewDashboard.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
+        Title="星露谷存档仪表盘"
+        Width="1360"
+        Height="860"
+        MinWidth="1000"
+        MinHeight="640"
+        WindowStartupLocation="CenterScreen"
+        Background="#2A1B10">
+    <Grid>
+        <wv2:WebView2 x:Name="Web" />
+        <Border x:Name="LoadingOverlay" Background="#2A1B10">
+            <TextBlock Text="正在加载仪表盘…"
+                       Foreground="#F6E3B4"
+                       FontSize="18"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center" />
+        </Border>
+    </Grid>
+</Window>
