@@ -1,7 +1,8 @@
-import { useMemo } from 'react';
-import { getShippedProgress, type CollectionKey } from '../lib/collections';
+import { useEffect, useMemo, useState } from 'react';
+import { getOfficialProgress, type CollectionKey } from '../lib/collections';
 import type { VillagerInfo } from '../lib/npc';
 import { formatGold, formatPlaytime, heartsFromPoints, type FarmerData } from '../lib/save';
+import { loadXnbJson } from '../lib/xnb';
 import { Panel } from './Panel';
 import { Portrait } from './Portrait';
 
@@ -166,30 +167,63 @@ export function CollectionPanel({
   farmer: FarmerData;
   onOpen: (category: CollectionKey) => void;
 }) {
-  const sum = (record: Record<string, number>): number =>
-    Object.values(record).reduce((total, value) => total + value, 0);
-  const shipped = getShippedProgress(farmer);
+  const progress = getOfficialProgress(farmer);
+  const [officialMailCount, setOfficialMailCount] = useState<number | null>(null);
+
+  // 官方收集页的信件只统计属于 Data/Mail 的信件
+  useEffect(() => {
+    let cancelled = false;
+    setOfficialMailCount(null);
+    void loadXnbJson<Record<string, string>>('Data/Mail.xnb')
+      .then((mail) => {
+        if (!cancelled) {
+          setOfficialMailCount(
+            farmer.mailReceived.filter((id) => Object.prototype.hasOwnProperty.call(mail, id)).length,
+          );
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setOfficialMailCount(farmer.mailReceived.length);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [farmer]);
 
   const rows: { label: string; value: string; key: CollectionKey }[] = [
+    { label: '钓到的鱼', value: `${progress.fish.obtained} / ${progress.fish.total} 种`, key: 'fish' },
+    { label: '出货作物', value: `${progress.shipped.obtained} / ${progress.shipped.total} 种`, key: 'shipped' },
+    { label: '发现矿物', value: `${progress.minerals.obtained} / ${progress.minerals.total} 种`, key: 'minerals' },
+    { label: '出土文物', value: `${progress.artifacts.obtained} / ${progress.artifacts.total} 种`, key: 'artifacts' },
     {
-      label: '钓到的鱼',
-      value: `${Object.keys(farmer.fishCaught).length} 种 / ${sum(farmer.fishCaught)} 条`,
-      key: 'fish',
+      label: '烹饪食谱',
+      value: `${progress.cookingRecipes.obtained} / ${progress.cookingRecipes.total} 个`,
+      key: 'cookingRecipes',
     },
     {
-      label: '出货作物',
-      value: `${shipped.obtained} / ${shipped.total} 种`,
-      key: 'shipped',
+      label: '制作配方',
+      value: `${progress.craftingRecipes.obtained} / ${progress.craftingRecipes.total} 个`,
+      key: 'craftingRecipes',
     },
-    { label: '发现矿物', value: `${Object.keys(farmer.mineralsFound).length} 种`, key: 'minerals' },
-    { label: '出土文物', value: `${Object.keys(farmer.archaeologyFound).length} 种`, key: 'artifacts' },
-    { label: '烹饪食谱', value: `${farmer.cookingRecipes.length} 个`, key: 'cookingRecipes' },
-    { label: '制作配方', value: `${farmer.craftingRecipes.length} 个`, key: 'craftingRecipes' },
-    { label: '成就', value: `${farmer.achievements.length} / 49`, key: 'achievements' },
-    { label: '秘密笔记', value: `${farmer.secretNotesSeen.length} 张`, key: 'secretNotes' },
+    {
+      label: '成就',
+      value: `${progress.achievements.obtained} / ${progress.achievements.total}`,
+      key: 'achievements',
+    },
+    {
+      label: '秘密笔记',
+      value: `${progress.secretNotes.obtained} / ${progress.secretNotes.total} 张`,
+      key: 'secretNotes',
+    },
     { label: '经历事件', value: `${farmer.eventsSeen.length} 个`, key: 'events' },
-    { label: '收到信件', value: `${farmer.mailReceived.length} 封`, key: 'mail' },
-    { label: '职业', value: `${farmer.professions.length} 个`, key: 'professions' },
+    { label: '收到信件', value: `${officialMailCount ?? farmer.mailReceived.length} 封`, key: 'mail' },
+    {
+      label: '职业',
+      value: `${progress.professions.obtained} / ${progress.professions.total} 个`,
+      key: 'professions',
+    },
     { label: '背包容量', value: `${farmer.maxItems} 格`, key: 'backpack' },
   ];
 

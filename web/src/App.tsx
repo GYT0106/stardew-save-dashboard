@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { openSaveFolder } from './api/client';
+import { fetchWeather, openSaveFolder, type WeatherResponse } from './api/client';
 import { BirthdayPanel } from './components/BirthdayPanel';
 import { ChestPanel } from './components/ChestPanel';
 import { CollectionModal } from './components/CollectionModal';
@@ -15,6 +15,7 @@ import { Panel } from './components/Panel';
 import { PlayerInventory } from './components/PlayerInventory';
 import { SaveSwitcher } from './components/SaveSwitcher';
 import { SchedulePanel } from './components/SchedulePanel';
+import { WeatherIcon, weatherLabel } from './components/WeatherIcon';
 import { useSaves } from './hooks/useSaves';
 import type { CollectionKey } from './lib/collections';
 import { loadFarmerAssets, type FarmerAssets } from './lib/farmer/assets';
@@ -38,6 +39,7 @@ export default function App() {
   const [showEditWarning, setShowEditWarning] = useState(false);
   const [editTarget, setEditTarget] = useState<EditTarget>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [weather, setWeather] = useState<WeatherResponse | null>(null);
 
   useEffect(() => {
     void initUiTextures().then((result) => {
@@ -89,6 +91,30 @@ export default function App() {
     setEditTarget(null);
     setCollectionCategory(null);
   }, [selectedId]);
+
+  // 读取当前存档的当日与次日天气
+  useEffect(() => {
+    if (!selectedId) {
+      setWeather(null);
+      return;
+    }
+    let cancelled = false;
+    setWeather(null);
+    void fetchWeather(selectedId)
+      .then((res) => {
+        if (!cancelled) {
+          setWeather(res.available ? res : null);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setWeather(null);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedId, selected?.dto.lastWriteUnixMs]);
 
   const farmer = selected?.farmer ?? null;
   const isRaining = selected?.summary?.fields?.isRaining === 'true';
@@ -176,12 +202,32 @@ export default function App() {
           <>
             <div className="hero">
               <div className="hero-overlay">
-                <h2>
-                  {farmer.farmName} · {farmer.name}
-                </h2>
-                <span>
-                  {formatDate(farmer.date)} · 已游玩 {formatPlaytime(farmer.playtimeMs)}
-                </span>
+                <div className="hero-main">
+                  <h2>
+                    {farmer.farmName} · {farmer.name}
+                  </h2>
+                  <span>
+                    {formatDate(farmer.date)} · 已游玩 {formatPlaytime(farmer.playtimeMs)}
+                  </span>
+                </div>
+                {weather && (weather.today || weather.tomorrow) ? (
+                  <div className="hero-weather">
+                    <div className="weather-chip">
+                      <span className="weather-tag">今日天气</span>
+                      <span className="weather-value">
+                        <WeatherIcon kind={weather.today} />
+                        <b>{weatherLabel(weather.today)}</b>
+                      </span>
+                    </div>
+                    <div className="weather-chip">
+                      <span className="weather-tag">明日天气</span>
+                      <span className="weather-value">
+                        <WeatherIcon kind={weather.tomorrow} />
+                        <b>{weatherLabel(weather.tomorrow)}</b>
+                      </span>
+                    </div>
+                  </div>
+                ) : null}
               </div>
             </div>
 

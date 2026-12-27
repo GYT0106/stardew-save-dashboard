@@ -312,7 +312,7 @@ export function parseFarmer(xml: string): FarmerData {
     fishCaught: intArrayDict(root.fishCaught as Node),
     basicShipped: intDict(root.basicShipped as Node),
     mineralsFound: intDict(root.mineralsFound as Node),
-    archaeologyFound: intDict(root.archaeologyFound as Node),
+    archaeologyFound: intArrayDict(root.archaeologyFound as Node),
     recipesCooked: intDict(root.recipesCooked as Node),
     cookingRecipes: parseNameList(root.cookingRecipes as Node),
     craftingRecipes: parseNameList(root.craftingRecipes as Node),

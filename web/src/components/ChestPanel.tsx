@@ -105,11 +105,13 @@ function toTooltipItem(item: DisplayItem): TooltipItem {
 function ItemSlot({
   item,
   highlight,
+  dimmed,
   onHover,
   onLeave,
 }: {
   item: DisplayItem | null;
   highlight?: boolean;
+  dimmed?: boolean;
   onHover?: (item: DisplayItem, x: number, y: number) => void;
   onLeave?: () => void;
 }) {
@@ -119,7 +121,7 @@ function ItemSlot({
 
   return (
     <div
-      className={`inventory-slot chest-slot filled${highlight ? ' highlight' : ''}`}
+      className={`inventory-slot chest-slot filled${highlight ? ' highlight' : ''}${dimmed ? ' dimmed' : ''}`}
       onMouseEnter={(event) => onHover?.(item, event.clientX, event.clientY)}
       onMouseMove={(event) => onHover?.(item, event.clientX, event.clientY)}
       onMouseLeave={() => onLeave?.()}
@@ -151,6 +153,21 @@ export function ChestPanel({ saveId, whichFarm, houseUpgradeLevel = 0 }: ChestPa
     if (!selectedKey) {
       setTooltip(null);
     }
+  }, [selectedKey]);
+
+  // 箱子详情弹窗支持按 Esc 关闭
+  useEffect(() => {
+    if (!selectedKey) {
+      return;
+    }
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') {
+        setTooltip(null);
+        setSelectedKey(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, [selectedKey]);
 
   useEffect(() => {
@@ -514,6 +531,7 @@ export function ChestPanel({ saveId, whichFarm, houseUpgradeLevel = 0 }: ChestPa
                           key={index}
                           item={item}
                           highlight={highlight}
+                          dimmed={keyword.length > 0 && !highlight}
                           onHover={handleHover}
                           onLeave={handleLeave}
                         />

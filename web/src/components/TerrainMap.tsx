@@ -15,7 +15,6 @@ interface TerrainMapProps {
   fallbackImage?: string;
   fallbackCols?: number;
   fallbackRows?: number;
-  caption?: string;
   renderFallback?: () => ReactNode;
 }
 
@@ -77,12 +76,12 @@ export function TerrainMap({
   fallbackImage,
   fallbackCols = 1,
   fallbackRows = 1,
-  caption,
   renderFallback,
 }: TerrainMapProps) {
   const [terrain, setTerrain] = useState<FarmTerrain | null | undefined>(undefined);
   const [view, setView] = useState<ViewState | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [viewportBox, setViewportBox] = useState<{ w: number; h: number } | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
   const suppressClickRef = useRef(false);
@@ -95,7 +94,7 @@ export function TerrainMap({
     moved: boolean;
   } | null>(null);
 
-  const size = compact ? VIEWPORT.compact : VIEWPORT.normal;
+  const size = viewportBox ?? (compact ? VIEWPORT.compact : VIEWPORT.normal);
   const baseW = terrain ? terrain.cols * BASE_TILE : 0;
   const baseH = terrain ? terrain.rows * BASE_TILE : 0;
   const activeCols = terrain ? terrain.cols : 1;
@@ -125,6 +124,29 @@ export function TerrainMap({
       cancelled = true;
     };
   }, [mapName, kind, buildings, houseUpgradeLevel]);
+
+  // 视口尺寸随容器自适应（箱子弹窗中的地图会铺满外框）
+  useEffect(() => {
+    const el = viewportRef.current;
+    if (!el) {
+      return;
+    }
+    const update = (): void => {
+      const rect = el.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) {
+        return;
+      }
+      setViewportBox((prev) =>
+        prev && Math.abs(prev.w - rect.width) < 0.5 && Math.abs(prev.h - rect.height) < 0.5
+          ? prev
+          : { w: rect.width, h: rect.height },
+      );
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [terrain]);
 
   useEffect(() => {
     if (!terrain) {
@@ -282,6 +304,7 @@ export function TerrainMap({
         <div
           ref={viewportRef}
           className={`terrain-viewport${compact ? ' compact' : ''}${dragging ? ' dragging' : ''}`}
+          style={terrain ? { aspectRatio: `${terrain.cols} / ${terrain.rows}` } : undefined}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={endDrag}
@@ -337,12 +360,10 @@ export function TerrainMap({
                   重置
                 </button>
               </div>
-              <span className="terrain-hint">滚轮缩放 · 按住拖动</span>
             </>
           ) : null}
         </div>
       )}
-      {caption ? <span className="farm-map-hint">{caption}</span> : null}
     </div>
   );
 }

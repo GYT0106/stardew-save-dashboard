@@ -50,6 +50,12 @@ public sealed class InventoryDto
     public List<InventoryItemDto?> Slots { get; set; } = new();
 }
 
+public sealed class WeatherDto
+{
+    public string Today { get; set; } = string.Empty;
+    public string Tomorrow { get; set; } = string.Empty;
+}
+
 public sealed class FarmBuildingDto
 {
     public string Type { get; set; } = string.Empty;
@@ -226,6 +232,50 @@ public static class SaveInspector
         }
 
         return list;
+    }
+
+    // 读取存档中的当日天气与次日天气（1.6 存档保存在 locationWeather 的 Default 地点中）
+    public static WeatherDto ReadWeather(string mainFile)
+    {
+        var result = new WeatherDto();
+        var doc = XDocument.Load(mainFile, LoadOptions.None);
+        var root = doc.Root;
+        if (root is null)
+        {
+            return result;
+        }
+
+        var locationWeather = root.Descendants().FirstOrDefault(e => e.Name.LocalName == "locationWeather");
+        if (locationWeather is not null)
+        {
+            var defaultItem = locationWeather.Elements("item")
+                                  .FirstOrDefault(i => string.Equals((string?)i.Element("key")?.Element("string"), "Default", StringComparison.OrdinalIgnoreCase))
+                              ?? locationWeather.Elements("item").FirstOrDefault();
+            var lw = defaultItem?.Element("value")?.Element("LocationWeather");
+            if (lw is not null)
+            {
+                result.Today = (string?)lw.Element("weather")?.Element("string") ?? string.Empty;
+                result.Tomorrow = (string?)lw.Element("weatherForTomorrow")?.Element("string") ?? string.Empty;
+
+                // 苔雨日在 1.6 存档里可能仍记为普通 Rain，需要用 isGreenRain 标记还原为苔雨
+                var isGreenRain = string.Equals((string?)lw.Element("isGreenRain")?.Element("boolean"), "true", StringComparison.OrdinalIgnoreCase);
+                if (isGreenRain && (result.Today.Length == 0 || string.Equals(result.Today, "Rain", StringComparison.OrdinalIgnoreCase) || string.Equals(result.Today, "Sun", StringComparison.OrdinalIgnoreCase)))
+                {
+                    result.Today = "GreenRain";
+                }
+            }
+        }
+
+        if (result.Today.Length == 0)
+        {
+            result.Today = root.Descendants().FirstOrDefault(e => e.Name.LocalName == "Weather")?.Value ?? string.Empty;
+        }
+        if (result.Tomorrow.Length == 0)
+        {
+            result.Tomorrow = root.Descendants().FirstOrDefault(e => e.Name.LocalName == "WeatherForTomorrow")?.Value ?? string.Empty;
+        }
+
+        return result;
     }
 
     public static List<FarmBuildingDto> ReadFarmBuildings(string mainFile)

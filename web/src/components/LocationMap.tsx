@@ -105,7 +105,6 @@ function GridMap({
           </g>
         ))}
       </svg>
-      <span className="grid-map-hint">网格每格代表 1 格地砖，每 4 格加粗分界</span>
     </div>
   );
 }
@@ -136,7 +135,6 @@ export function LocationMap({
         fallbackImage={farmMap.image}
         fallbackCols={farmMap.cols}
         fallbackRows={farmMap.rows}
-        caption="真实存档地图：游戏内农场地形 + 存档中的建筑与箱子"
       />
     );
   }
@@ -150,7 +148,6 @@ export function LocationMap({
         selectedKey={selectedKey}
         onSelect={onSelect}
         compact={compact}
-        caption="真实存档地图：游戏内室内地图 + 存档中的箱子"
         renderFallback={() => (
           <GridMap
             locationLabelText={locationLabelText}

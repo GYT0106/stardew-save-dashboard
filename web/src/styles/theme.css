@@ -48,6 +48,14 @@ body {
   background-color: #2a1b10;
   -webkit-font-smoothing: none;
   image-rendering: pixelated;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+input,
+textarea {
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 button,
@@ -60,7 +68,7 @@ select {
 
 .app {
   min-height: 100%;
-  padding: 18px 22px 28px;
+  padding: clamp(12px, 1.2vw, 22px) clamp(12px, 1.4vw, 26px) 28px;
   background-color: #3d2513;
   background-image:
     repeating-linear-gradient(90deg, rgba(20, 10, 4, 0.28) 0 3px, transparent 3px 120px),
@@ -81,7 +89,7 @@ select {
 .app-inner {
   position: relative;
   z-index: 1;
-  max-width: 1420px;
+  width: 100%;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -265,16 +273,37 @@ select {
 
 .grid-home {
   display: grid;
-  grid-template-columns: minmax(300px, 340px) minmax(360px, 1fr) minmax(320px, 400px);
-  gap: 16px;
+  grid-template-columns: minmax(290px, 0.95fr) minmax(380px, 2.2fr) minmax(310px, 1.15fr);
+  gap: clamp(12px, 1vw, 18px);
   align-items: start;
 }
 
 .grid-two {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-  align-items: start;
+  gap: clamp(12px, 1vw, 18px);
+  align-items: stretch;
+}
+
+.grid-two > .stack > .panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.grid-two > .stack > .panel > .panel-body {
+  flex: 1;
+}
+
+.grid-two .stat-grid {
+  flex: 1;
+  grid-auto-rows: 1fr;
+}
+
+.grid-two .stat-button {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
 
 .stack {
@@ -289,7 +318,7 @@ select {
   min-width: 0;
 }
 
-@media (max-width: 1180px) {
+@media (max-width: 1280px) {
   .grid-home {
     grid-template-columns: minmax(280px, 320px) minmax(0, 1fr);
   }
@@ -712,11 +741,60 @@ select {
   position: absolute;
   inset: 0;
   display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
+  flex-direction: row;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
   padding: 10px 14px;
   background: linear-gradient(180deg, rgba(30, 18, 8, 0) 30%, rgba(30, 18, 8, 0.6) 100%);
   color: #fff3d6;
+}
+
+.hero-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.hero-weather {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  flex: none;
+}
+
+.weather-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 10px;
+  background: rgba(30, 18, 8, 0.55);
+  border: 2px solid rgba(255, 240, 200, 0.4);
+}
+
+.hero-weather .weather-tag {
+  font-size: 11px;
+  color: #f0d7a6;
+  text-shadow: 1px 1px 0 rgba(30, 18, 6, 0.8);
+}
+
+.hero-weather .weather-value {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  color: #fff3d6;
+  text-shadow: 1px 1px 0 rgba(30, 18, 6, 0.8);
+}
+
+.weather-value b {
+  font-weight: normal;
+}
+
+.weather-icon {
+  display: block;
+  image-rendering: pixelated;
 }
 
 .hero-overlay h2 {
@@ -806,15 +884,15 @@ select {
 }
 
 .collection-modal {
-  width: 860px;
+  width: min(900px, 96vw);
 }
 
 .chest-modal {
-  width: 720px;
+  width: min(860px, 96vw);
 }
 
 .edit-modal {
-  width: 620px;
+  width: min(680px, 96vw);
 }
 
 .modal-head {
@@ -1184,10 +1262,35 @@ select {
   cursor: default;
 }
 
+.chest-slot {
+  transition:
+    opacity 120ms ease,
+    filter 120ms ease;
+}
+
+.chest-slot.dimmed {
+  opacity: 0.28;
+  filter: grayscale(0.6);
+}
+
 .chest-slot.highlight {
-  border-color: var(--accent-dark);
-  background: #dff0c8;
-  box-shadow: 0 0 0 2px rgba(79, 143, 60, 0.5);
+  z-index: 1;
+  border-color: #c2740c;
+  background: #fff0b8;
+  animation: chest-highlight-pulse 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes chest-highlight-pulse {
+  from {
+    box-shadow:
+      0 0 0 3px #f0a92a,
+      0 0 6px 1px rgba(240, 169, 42, 0.6);
+  }
+  to {
+    box-shadow:
+      0 0 0 4px #ffd24a,
+      0 0 16px 5px rgba(255, 200, 60, 0.95);
+  }
 }
 
 /* 物品悬停介绍 */
@@ -1307,10 +1410,6 @@ select {
 }
 
 .farm-map.real img {
-  width: 640px;
-}
-
-.farm-map.real.compact img {
   width: 100%;
 }
 
@@ -1319,24 +1418,20 @@ select {
   flex-direction: column;
   align-items: center;
   gap: 4px;
+  width: 100%;
 }
 
 .terrain-viewport {
   position: relative;
-  width: 640px;
-  max-width: 100%;
-  height: 480px;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
   overflow: hidden;
   background: #3d2513;
   border: 2px solid var(--wood-dark);
   cursor: grab;
   touch-action: none;
   user-select: none;
-}
-
-.terrain-viewport.compact {
-  width: 420px;
-  height: 300px;
 }
 
 .terrain-viewport.dragging {
@@ -1410,23 +1505,6 @@ select {
   padding: 0 10px;
 }
 
-.terrain-hint {
-  position: absolute;
-  left: 8px;
-  bottom: 6px;
-  z-index: 5;
-  padding: 2px 6px;
-  font-size: 12px;
-  color: #f6e7c4;
-  background: rgba(40, 22, 8, 0.65);
-  pointer-events: none;
-}
-
-.farm-map-hint {
-  font-size: 12px;
-  color: var(--ink-soft);
-}
-
 .map-marker {
   position: absolute;
   transform: translate(-50%, -50%);
@@ -1462,16 +1540,15 @@ select {
   gap: 4px;
 }
 
+.grid-map {
+  width: 100%;
+}
+
 .grid-map svg {
   display: block;
   width: 100%;
-  max-width: 520px;
   height: auto;
   image-rendering: pixelated;
-}
-
-.grid-map.compact svg {
-  max-width: 420px;
 }
 
 .grid-marker {
@@ -1486,17 +1563,14 @@ select {
   fill: #4f8f3c;
 }
 
-.grid-map-hint {
-  font-size: 12px;
-  color: var(--ink-soft);
-}
-
 .chest-modal-map {
-  display: flex;
-  justify-content: center;
   padding: 6px;
   background: rgba(255, 250, 232, 0.4);
   border: 2px dashed rgba(122, 83, 48, 0.35);
+}
+
+.chest-modal-map .terrain-map-wrap {
+  width: 100%;
 }
 
 /* ---------- 玩家物品栏 ---------- */
@@ -1514,7 +1588,7 @@ select {
 }
 
 .inventory-modal {
-  width: 720px;
+  width: min(820px, 96vw);
 }
 
 .modal-close-x {

@@ -209,6 +209,20 @@ export async function fetchInventory(id: string): Promise<InventoryResponse> {
   return (await res.json()) as InventoryResponse;
 }
 
+export interface WeatherResponse {
+  available: boolean;
+  today: string;
+  tomorrow: string;
+}
+
+export async function fetchWeather(id: string): Promise<WeatherResponse> {
+  const res = await fetch(`/api/save/${encodeURIComponent(id)}/weather`);
+  if (!res.ok) {
+    throw new Error(`读取天气失败：${res.status}`);
+  }
+  return (await res.json()) as WeatherResponse;
+}
+
 export async function fetchModItems(): Promise<ModItemsResponse> {
   const res = await fetch('/api/mods/items');
   if (!res.ok) {

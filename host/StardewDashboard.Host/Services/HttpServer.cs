@@ -324,6 +324,12 @@ public sealed class HttpServer : IDisposable
             return false;
         }
 
+        if (kind == "weather")
+        {
+            await HandleSaveWeatherAsync(id, response).ConfigureAwait(false);
+            return false;
+        }
+
         if (kind == "edit")
         {
             await HandleSaveEditAsync(id, request, response).ConfigureAwait(false);
@@ -461,6 +467,26 @@ public sealed class HttpServer : IDisposable
         catch (Exception ex)
         {
             await WriteErrorAsync(response, 500, $"读取物品栏失败：{ex.Message}").ConfigureAwait(false);
+        }
+    }
+
+    private async Task HandleSaveWeatherAsync(string id, HttpListenerResponse response)
+    {
+        var entry = _saves.Find(id);
+        if (entry?.MainFile is null || !File.Exists(entry.MainFile))
+        {
+            await WriteJsonAsync(response, new { available = false, today = string.Empty, tomorrow = string.Empty }).ConfigureAwait(false);
+            return;
+        }
+
+        try
+        {
+            var weather = await Task.Run(() => SaveInspector.ReadWeather(entry.MainFile)).ConfigureAwait(false);
+            await WriteJsonAsync(response, new { available = true, today = weather.Today, tomorrow = weather.Tomorrow }).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            await WriteErrorAsync(response, 500, $"读取天气失败：{ex.Message}").ConfigureAwait(false);
         }
     }
 

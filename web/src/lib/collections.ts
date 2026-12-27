@@ -1,8 +1,6 @@
 import fishRaw from 'stardew-valley-data/data/fish.json';
 import mineralsRaw from 'stardew-valley-data/data/minerals.json';
 import artifactsRaw from 'stardew-valley-data/data/artifacts.json';
-import cookingRaw from 'stardew-valley-data/data/cooking.json';
-import craftingRaw from 'stardew-valley-data/data/crafting.json';
 import achievementsRaw from 'stardew-valley-data/data/achievements.json';
 import cropsRaw from 'stardew-valley-data/data/crops.json';
 import forageablesRaw from 'stardew-valley-data/data/forageables.json';
@@ -54,10 +52,8 @@ interface NamedEntry {
 }
 
 const fish = fishRaw as NamedEntry[];
-const minerals = (mineralsRaw as Array<NamedEntry & { kind?: string }>).filter((item) => item.kind === 'mineral');
+const minerals = mineralsRaw as NamedEntry[];
 const artifacts = artifactsRaw as NamedEntry[];
-const cooking = cookingRaw as NamedEntry[];
-const crafting = craftingRaw as NamedEntry[];
 const achievements = achievementsRaw as NamedEntry[];
 const crops = cropsRaw as NamedEntry[];
 const forageables = forageablesRaw as NamedEntry[];
@@ -99,6 +95,71 @@ const PROFESSION_NAMES: Record<string, string> = {
 
 const SHIPPED_IDS = (collectionsRaw as { itemsShipped: string[] }).itemsShipped;
 const monsterLoot = monsterLootRaw as NamedEntry[];
+
+// 官方收集页图鉴（collections.json 与游戏内收集页一致）：
+// 鱼 72 种（不含二代传说鱼等不在收集页的鱼）、矿物 53 种、文物 42 种、料理 81 种、配方 149 种
+const OFFICIAL_FISH_IDS = (collectionsRaw as { fish: string[] }).fish;
+const OFFICIAL_MINERAL_IDS = (collectionsRaw as { minerals: string[] }).minerals;
+const OFFICIAL_ARTIFACT_IDS = (collectionsRaw as { artifacts: string[] }).artifacts;
+const OFFICIAL_COOKING_NAMES = (collectionsRaw as { cooking: string[] }).cooking;
+const OFFICIAL_CRAFTING_NAMES = (collectionsRaw as { crafting: string[] }).crafting;
+
+function nameById(list: NamedEntry[]): Map<string, string> {
+  const map = new Map<string, string>();
+  for (const entry of list) {
+    const id = String(entry.id);
+    if (!map.has(id)) {
+      map.set(id, entry.name);
+    }
+  }
+  return map;
+}
+
+const fishNames = nameById(fish);
+const mineralNames = nameById(minerals);
+const artifactNames = nameById(artifacts);
+
+const OFFICIAL_FISH: NamedEntry[] = OFFICIAL_FISH_IDS.map((rawId) => {
+  const id = String(rawId);
+  return { id, name: fishNames.get(id) ?? id };
+});
+const OFFICIAL_MINERALS: NamedEntry[] = OFFICIAL_MINERAL_IDS.map((rawId) => {
+  const id = String(rawId);
+  return { id, name: mineralNames.get(id) ?? id };
+});
+const OFFICIAL_ARTIFACTS: NamedEntry[] = OFFICIAL_ARTIFACT_IDS.map((rawId) => {
+  const id = String(rawId);
+  return { id, name: artifactNames.get(id) ?? id };
+});
+const OFFICIAL_COOKING: NamedEntry[] = OFFICIAL_COOKING_NAMES.map((name) => ({ id: name, name }));
+const OFFICIAL_CRAFTING: NamedEntry[] = OFFICIAL_CRAFTING_NAMES.map((name) => ({ id: name, name }));
+
+// 游戏内料理名称别名（存档里的烹饪配方键名与收集页名称不完全一致）
+const COOKING_ALIASES: Record<string, string> = {
+  'cheese cauli.': 'cheese cauliflower',
+  'vegetable stew': 'vegetable medley',
+  cookies: 'cookie',
+  'eggplant parm.': 'eggplant parmesan',
+  'cran. sauce': 'cranberry sauce',
+  "dish o' the sea": "dish o' the sea",
+};
+
+function normalizeCookingName(name: string): string {
+  const lower = name.trim().toLowerCase();
+  return COOKING_ALIASES[lower] ?? lower;
+}
+
+// 官方秘密笔记：秘密笔记 1-27、日记残页 1-11（对应存档里的 1001-1011），共 38 项
+const OFFICIAL_SECRET_NOTES: Array<{ id: string; name: string; nameEn: string }> = [
+  ...Array.from({ length: 27 }, (_, index) => {
+    const num = index + 1;
+    return { id: String(num), name: `秘密笔记 #${num}`, nameEn: `Secret Note #${num}` };
+  }),
+  ...Array.from({ length: 11 }, (_, index) => {
+    const num = index + 1;
+    return { id: String(1000 + num), name: `日记残页 #${num}`, nameEn: `Journal Scrap #${num}` };
+  }),
+];
 
 // 出货收集（“全部出货”成就）里部分物品的英文名与 ID 无法直接从分类图鉴取到，单独补充
 const SHIPPED_EXTRA_NAMES: Record<string, string> = {
@@ -174,7 +235,7 @@ function shippedCatalog(): NamedEntry[] {
       }
     };
 
-    for (const list of [crops, forageables, artisanGoods, monsterLoot, fish, cooking, minerals, artifacts]) {
+    for (const list of [crops, forageables, artisanGoods, monsterLoot, fish, minerals, artifacts]) {
       for (const entry of list) {
         add(entry.id, entry.name);
       }
@@ -209,6 +270,63 @@ export function getShippedProgress(farmer: FarmerData): { obtained: number; tota
   const catalog = shippedCatalog();
   const obtained = catalog.filter((entry) => shipped.has(entry.id)).length;
   return { obtained, total: catalog.length };
+}
+
+export interface OfficialProgress {
+  fish: { obtained: number; total: number };
+  shipped: { obtained: number; total: number };
+  minerals: { obtained: number; total: number };
+  artifacts: { obtained: number; total: number };
+  cookingRecipes: { obtained: number; total: number };
+  craftingRecipes: { obtained: number; total: number };
+  achievements: { obtained: number; total: number };
+  secretNotes: { obtained: number; total: number };
+  professions: { obtained: number; total: number };
+}
+
+/** 按官方收集图鉴统计各项进度（已获得 / 官方总数） */
+export function getOfficialProgress(farmer: FarmerData): OfficialProgress {
+  const caught = new Set(Object.keys(farmer.fishCaught).map(stripItemPrefix));
+  const mineralsFound = new Set(Object.keys(farmer.mineralsFound).map(stripItemPrefix));
+  const artifactsFound = new Set(Object.keys(farmer.archaeologyFound).map(stripItemPrefix));
+  const cookingLearned = new Set(farmer.cookingRecipes.map((name) => normalizeCookingName(name)));
+  const craftingLearned = new Set(farmer.craftingRecipes.map((name) => name.toLowerCase()));
+  const unlocked = new Set(farmer.achievements.map(String));
+  const notesSeen = new Set(farmer.secretNotesSeen.map(String));
+  const ownedProfessions = new Set(farmer.professions.map(String));
+
+  return {
+    fish: { obtained: OFFICIAL_FISH.filter((entry) => caught.has(entry.id)).length, total: OFFICIAL_FISH.length },
+    shipped: getShippedProgress(farmer),
+    minerals: {
+      obtained: OFFICIAL_MINERALS.filter((entry) => mineralsFound.has(entry.id)).length,
+      total: OFFICIAL_MINERALS.length,
+    },
+    artifacts: {
+      obtained: OFFICIAL_ARTIFACTS.filter((entry) => artifactsFound.has(entry.id)).length,
+      total: OFFICIAL_ARTIFACTS.length,
+    },
+    cookingRecipes: {
+      obtained: OFFICIAL_COOKING.filter((entry) => cookingLearned.has(normalizeCookingName(entry.name))).length,
+      total: OFFICIAL_COOKING.length,
+    },
+    craftingRecipes: {
+      obtained: OFFICIAL_CRAFTING.filter((entry) => craftingLearned.has(entry.name.toLowerCase())).length,
+      total: OFFICIAL_CRAFTING.length,
+    },
+    achievements: {
+      obtained: achievements.filter((entry) => unlocked.has(String(entry.id))).length,
+      total: achievements.length,
+    },
+    secretNotes: {
+      obtained: OFFICIAL_SECRET_NOTES.filter((entry) => notesSeen.has(entry.id)).length,
+      total: OFFICIAL_SECRET_NOTES.length,
+    },
+    professions: {
+      obtained: professions.filter((entry) => ownedProfessions.has(String(entry.id))).length,
+      total: professions.length,
+    },
+  };
 }
 
 function translate(raw: string, names: Record<string, string>, id?: string): string {
@@ -272,9 +390,9 @@ export async function buildCollectionDetail(key: CollectionKey, farmer: FarmerDa
       return summarize({
         key,
         title: '钓到的鱼',
-        subtitle: '点击查看已钓到与还未钓到的鱼',
+        subtitle: '按官方鱼类收集图鉴：已钓到与还未钓到的鱼',
         hasCatalog: true,
-        items: buildNamedList(fish, obtained, names),
+        items: buildNamedList(OFFICIAL_FISH, obtained, names, { includeExtras: false }),
       });
     }
 
@@ -286,9 +404,9 @@ export async function buildCollectionDetail(key: CollectionKey, farmer: FarmerDa
       return summarize({
         key,
         title: '发现矿物',
-        subtitle: '已发现的矿物与尚未发现的矿物',
+        subtitle: '按官方矿物收集图鉴：已发现与尚未发现的矿物',
         hasCatalog: true,
-        items: buildNamedList(minerals, obtained, names),
+        items: buildNamedList(OFFICIAL_MINERALS, obtained, names, { includeExtras: false }),
       });
     }
 
@@ -300,9 +418,9 @@ export async function buildCollectionDetail(key: CollectionKey, farmer: FarmerDa
       return summarize({
         key,
         title: '出土文物',
-        subtitle: '已出土的文物与尚未出土的文物',
+        subtitle: '按官方文物收集图鉴：已出土与尚未出土的文物',
         hasCatalog: true,
-        items: buildNamedList(artifacts, obtained, names),
+        items: buildNamedList(OFFICIAL_ARTIFACTS, obtained, names, { includeExtras: false }),
       });
     }
 
@@ -321,12 +439,11 @@ export async function buildCollectionDetail(key: CollectionKey, farmer: FarmerDa
     }
 
     case 'cookingRecipes': {
-      const learned = new Set(farmer.cookingRecipes.map((name) => name.toLowerCase()));
-      const catalog: NamedEntry[] = cooking.map((entry) => ({ id: entry.name, name: entry.name }));
-      const items: CollectionItem[] = catalog.map((entry) => {
-        const obtained = learned.has(entry.name.toLowerCase());
+      const learned = new Set(farmer.cookingRecipes.map((name) => normalizeCookingName(name)));
+      const items: CollectionItem[] = OFFICIAL_COOKING.map((entry) => {
+        const obtained = learned.has(normalizeCookingName(entry.name));
         return {
-          id: entry.id,
+          id: entry.name,
           name: translate(entry.name, names),
           nameEn: entry.name,
           obtained,
@@ -336,7 +453,7 @@ export async function buildCollectionDetail(key: CollectionKey, farmer: FarmerDa
       return summarize({
         key,
         title: '烹饪食谱',
-        subtitle: '已学会的料理与尚未学会的料理',
+        subtitle: '按官方食谱：已学会的料理与尚未学会的料理',
         hasCatalog: true,
         items,
       });
@@ -344,7 +461,7 @@ export async function buildCollectionDetail(key: CollectionKey, farmer: FarmerDa
 
     case 'craftingRecipes': {
       const learned = new Set(farmer.craftingRecipes.map((name) => name.toLowerCase()));
-      const items: CollectionItem[] = crafting.map((entry) => {
+      const items: CollectionItem[] = OFFICIAL_CRAFTING.map((entry) => {
         const obtained = learned.has(entry.name.toLowerCase());
         return {
           id: entry.name,
@@ -354,15 +471,10 @@ export async function buildCollectionDetail(key: CollectionKey, farmer: FarmerDa
           count: obtained ? 1 : 0,
         };
       });
-      for (const name of farmer.craftingRecipes) {
-        if (!crafting.some((entry) => entry.name.toLowerCase() === name.toLowerCase())) {
-          items.push({ id: name, name: translate(name, names), nameEn: name, obtained: true, count: 1 });
-        }
-      }
       return summarize({
         key,
         title: '制作配方',
-        subtitle: '已学会的配方与尚未学会的配方',
+        subtitle: '按官方配方：已学会的配方与尚未学会的配方',
         hasCatalog: true,
         items,
       });
@@ -392,23 +504,17 @@ export async function buildCollectionDetail(key: CollectionKey, farmer: FarmerDa
 
     case 'secretNotes': {
       const seen = new Set(farmer.secretNotesSeen.map(String));
-      const items: CollectionItem[] = [];
-      for (let i = 1; i <= 35; i++) {
-        const id = String(i);
-        const isJournal = i > 25;
-        const name = isJournal ? `日记残页 #${i - 25}` : `秘密笔记 #${i}`;
-        items.push({
-          id,
-          name,
-          nameEn: isJournal ? `Journal Scrap #${i - 25}` : `Secret Note #${i}`,
-          obtained: seen.has(id),
-          count: seen.has(id) ? 1 : 0,
-        });
-      }
+      const items: CollectionItem[] = OFFICIAL_SECRET_NOTES.map((entry) => ({
+        id: entry.id,
+        name: entry.name,
+        nameEn: entry.nameEn,
+        obtained: seen.has(entry.id),
+        count: seen.has(entry.id) ? 1 : 0,
+      }));
       return summarize({
         key,
         title: '秘密笔记',
-        subtitle: '已发现的秘密笔记与日记残页',
+        subtitle: '按官方收集页：已发现的秘密笔记与日记残页',
         hasCatalog: true,
         items,
       });
@@ -432,17 +538,28 @@ export async function buildCollectionDetail(key: CollectionKey, farmer: FarmerDa
     }
 
     case 'mail': {
-      const items: CollectionItem[] = farmer.mailReceived.map((id, index) => ({
-        id: `${index}`,
-        name: id,
-        nameEn: id,
-        obtained: true,
-        count: 1,
-      }));
+      // 官方收集页的信件页签只统计存档 mailReceived 中属于 Data/Mail 的信件
+      const mailData = await loadXnbJson<Record<string, string>>('Data/Mail.xnb').catch(
+        () => ({}) as Record<string, string>,
+      );
+      const hasMailData = Object.keys(mailData).length > 0;
+      const items: CollectionItem[] = farmer.mailReceived
+        .filter((id) => !hasMailData || Object.prototype.hasOwnProperty.call(mailData, id))
+        .map((id, index) => {
+          const raw = mailData[id] ?? '';
+          const title = raw.includes('[#]') ? raw.split('[#]')[1].trim() : '';
+          return {
+            id: `${index}`,
+            name: title || id,
+            nameEn: id,
+            obtained: true,
+            count: 1,
+          };
+        });
       return summarize({
         key,
         title: '收到信件',
-        subtitle: `已收到 ${items.length} 封信件`,
+        subtitle: `按官方信件收集：已收到 ${items.length} 封信件`,
         hasCatalog: false,
         items,
       });
