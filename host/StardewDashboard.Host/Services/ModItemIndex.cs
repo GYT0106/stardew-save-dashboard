@@ -11,6 +11,19 @@ public sealed class ModItemDto
     public string? Texture { get; set; }
     public int SpriteIndex { get; set; }
     public bool BigCraftable { get; set; }
+    public int CellWidth { get; set; } = 16;
+    public int CellHeight { get; set; } = 16;
+}
+
+public enum ModItemKind
+{
+    Object,
+    BigCraftable,
+    Weapon,
+    Trinket,
+    Shirt,
+    Pants,
+    Hat,
 }
 
 // 扫描 Mods 目录中的 Content Patcher 物品定义（Data/Objects、Data/BigCraftables）与本地化文本，
@@ -141,11 +154,25 @@ public static class ModItemIndex
         }
     }
 
+    private sealed class IndexContext
+    {
+        public string PackDir { get; init; } = string.Empty;
+        public string? ModId { get; init; }
+        public Dictionary<string, string> I18n { get; init; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, string> LoadMap { get; init; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, List<string>>? PngIndex { get; set; }
+        public Dictionary<string, ModItemDto> Result { get; init; } = new(StringComparer.OrdinalIgnoreCase);
+    }
+
     private static void IndexPack(string packDir, Dictionary<string, ModItemDto> result)
     {
-        var modId = ReadModId(packDir);
-        var i18n = ReadI18n(packDir);
-        Dictionary<string, List<string>>? pngIndex = null;
+        var ctx = new IndexContext
+        {
+            PackDir = packDir,
+            ModId = ReadModId(packDir),
+            I18n = ReadI18n(packDir),
+            Result = result,
+        };
 
         List<string> EnumerateJsonFiles()
         {
@@ -159,126 +186,240 @@ public static class ModItemIndex
             }
         }
 
-        foreach (var file in EnumerateJsonFiles())
+        var candidates = new List<(string File, string Text, JsonDocument Doc)>();
+        try
         {
-            var fileName = Path.GetFileName(file);
-            if (fileName.Equals("manifest.json", StringComparison.OrdinalIgnoreCase) ||
-                fileName.Equals("config.json", StringComparison.OrdinalIgnoreCase) ||
-                fileName.Equals("configSchema.json", StringComparison.OrdinalIgnoreCase) ||
-                file.Contains($"{Path.DirectorySeparatorChar}i18n{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase))
+            foreach (var file in EnumerateJsonFiles())
             {
-                continue;
-            }
-
-            // 只读取可能包含物品数据的文件，避免扫描大量无关 JSON
-            if (!fileName.Contains("content", StringComparison.OrdinalIgnoreCase) &&
-                !fileName.Contains("object", StringComparison.OrdinalIgnoreCase) &&
-                !fileName.Contains("item", StringComparison.OrdinalIgnoreCase) &&
-                !fileName.Contains("craftable", StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            string text;
-            try
-            {
-                var info = new FileInfo(file);
-                if (info.Length > 32 * 1024 * 1024)
+                var fileName = Path.GetFileName(file);
+                if (fileName.Equals("manifest.json", StringComparison.OrdinalIgnoreCase) ||
+                    fileName.Equals("config.json", StringComparison.OrdinalIgnoreCase) ||
+                    fileName.Equals("configSchema.json", StringComparison.OrdinalIgnoreCase) ||
+                    file.Contains($"{Path.DirectorySeparatorChar}i18n{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase))
                 {
                     continue;
                 }
 
-                text = File.ReadAllText(file);
-            }
-            catch
-            {
-                continue;
-            }
-
-            var mentionsObjects = text.Contains("Data/Objects", StringComparison.OrdinalIgnoreCase) ||
-                                  text.Contains("Data\\Objects", StringComparison.OrdinalIgnoreCase) ||
-                                  text.Contains("Data/BigCraftables", StringComparison.OrdinalIgnoreCase) ||
-                                  text.Contains("Data\\BigCraftables", StringComparison.OrdinalIgnoreCase);
-            var looksLikeObjectsFile = fileName.Contains("object", StringComparison.OrdinalIgnoreCase);
-            if (!mentionsObjects && !looksLikeObjectsFile)
-            {
-                continue;
-            }
-
-            JsonDocument doc;
-            try
-            {
-                doc = JsonDocument.Parse(text, JsonOptions);
-            }
-            catch
-            {
-                continue;
-            }
-
-            using (doc)
-            {
-                var root = doc.RootElement;
-                var foundPatch = false;
-
-                void Visit(JsonElement element)
+                // 只读取可能包含物品数据的文件，避免扫描大量无关 JSON
+                if (!fileName.Contains("content", StringComparison.OrdinalIgnoreCase) &&
+                    !fileName.Contains("object", StringComparison.OrdinalIgnoreCase) &&
+                    !fileName.Contains("item", StringComparison.OrdinalIgnoreCase) &&
+                    !fileName.Contains("craftable", StringComparison.OrdinalIgnoreCase) &&
+                    !fileName.Contains("weapon", StringComparison.OrdinalIgnoreCase) &&
+                    !fileName.Contains("hat", StringComparison.OrdinalIgnoreCase) &&
+                    !fileName.Contains("shirt", StringComparison.OrdinalIgnoreCase) &&
+                    !fileName.Contains("pants", StringComparison.OrdinalIgnoreCase) &&
+                    !fileName.Contains("trinket", StringComparison.OrdinalIgnoreCase))
                 {
-                    if (element.ValueKind == JsonValueKind.Object)
-                    {
-                        if (element.TryGetProperty("Target", out var targetEl) &&
-                            targetEl.ValueKind == JsonValueKind.String &&
-                            element.TryGetProperty("Entries", out var entriesEl) &&
-                            entriesEl.ValueKind == JsonValueKind.Object)
-                        {
-                            var target = targetEl.GetString() ?? string.Empty;
-                            var isObjects = target.Equals("Data/Objects", StringComparison.OrdinalIgnoreCase);
-                            var isBig = target.Equals("Data/BigCraftables", StringComparison.OrdinalIgnoreCase);
-                            if (isObjects || isBig)
-                            {
-                                foundPatch = true;
-                                AddEntries(entriesEl, isBig, packDir, modId, i18n, ref pngIndex, result);
-                            }
-                        }
-
-                        foreach (var prop in element.EnumerateObject())
-                        {
-                            Visit(prop.Value);
-                        }
-                    }
-                    else if (element.ValueKind == JsonValueKind.Array)
-                    {
-                        foreach (var item in element.EnumerateArray())
-                        {
-                            Visit(item);
-                        }
-                    }
+                    continue;
                 }
 
-                Visit(root);
-
-                // 直接存放 Data/Objects 字典的独立文件（Action: Load 引用的情况）
-                if (!foundPatch && looksLikeObjectsFile && root.ValueKind == JsonValueKind.Object)
+                string text;
+                try
                 {
-                    var looksLikeEntries = root.EnumerateObject().Take(5).Any(p =>
-                        p.Value.ValueKind == JsonValueKind.Object &&
-                        (p.Value.TryGetProperty("Name", out _) || p.Value.TryGetProperty("Texture", out _) ||
-                         p.Value.TryGetProperty("DisplayName", out _)));
-                    if (looksLikeEntries)
+                    var info = new FileInfo(file);
+                    if (info.Length > 32 * 1024 * 1024)
                     {
-                        AddEntries(root, false, packDir, modId, i18n, ref pngIndex, result);
+                        continue;
                     }
+
+                    text = File.ReadAllText(file);
                 }
+                catch
+                {
+                    continue;
+                }
+
+                var mentionsItems = text.Contains("Data/Objects", StringComparison.OrdinalIgnoreCase) ||
+                                    text.Contains("Data\\Objects", StringComparison.OrdinalIgnoreCase) ||
+                                    text.Contains("Data/BigCraftables", StringComparison.OrdinalIgnoreCase) ||
+                                    text.Contains("Data\\BigCraftables", StringComparison.OrdinalIgnoreCase) ||
+                                    text.Contains("Data/Weapons", StringComparison.OrdinalIgnoreCase) ||
+                                    text.Contains("Data\\Weapons", StringComparison.OrdinalIgnoreCase) ||
+                                    text.Contains("Data/Hats", StringComparison.OrdinalIgnoreCase) ||
+                                    text.Contains("Data\\Hats", StringComparison.OrdinalIgnoreCase) ||
+                                    text.Contains("Data/Shirts", StringComparison.OrdinalIgnoreCase) ||
+                                    text.Contains("Data\\Shirts", StringComparison.OrdinalIgnoreCase) ||
+                                    text.Contains("Data/Trinkets", StringComparison.OrdinalIgnoreCase) ||
+                                    text.Contains("Data\\Trinkets", StringComparison.OrdinalIgnoreCase) ||
+                                    text.Contains("Data/Pants", StringComparison.OrdinalIgnoreCase) ||
+                                    text.Contains("Data\\Pants", StringComparison.OrdinalIgnoreCase);
+                var looksLikeObjectsFile = fileName.Contains("object", StringComparison.OrdinalIgnoreCase);
+                if (!mentionsItems && !looksLikeObjectsFile)
+                {
+                    continue;
+                }
+
+                JsonDocument doc;
+                try
+                {
+                    doc = JsonDocument.Parse(text, JsonOptions);
+                }
+                catch
+                {
+                    continue;
+                }
+
+                candidates.Add((file, text, doc));
+            }
+
+            // 第一遍：收集 Content Patcher 的 Load 贴图映射（Target 资源名 -> 实际 png 路径）
+            foreach (var candidate in candidates)
+            {
+                CollectLoadTargets(candidate.Doc.RootElement, packDir, ctx.LoadMap);
+            }
+
+            // 第二遍：解析各类物品数据补丁
+            foreach (var candidate in candidates)
+            {
+                IndexCandidate(candidate.File, candidate.Doc.RootElement, ctx);
+            }
+        }
+        finally
+        {
+            foreach (var candidate in candidates)
+            {
+                candidate.Doc.Dispose();
             }
         }
     }
 
-    private static void AddEntries(
-        JsonElement entries,
-        bool bigCraftable,
-        string modDir,
-        string? modId,
-        Dictionary<string, string> i18n,
-        ref Dictionary<string, List<string>>? pngIndex,
-        Dictionary<string, ModItemDto> result)
+    private static void CollectLoadTargets(JsonElement element, string packDir, Dictionary<string, string> loadMap)
+    {
+        if (element.ValueKind == JsonValueKind.Object)
+        {
+            if (element.TryGetProperty("Action", out var actionEl) &&
+                actionEl.ValueKind == JsonValueKind.String &&
+                string.Equals(actionEl.GetString(), "Load", StringComparison.OrdinalIgnoreCase) &&
+                element.TryGetProperty("Target", out var targetEl) &&
+                targetEl.ValueKind == JsonValueKind.String &&
+                element.TryGetProperty("FromFile", out var fromEl) &&
+                fromEl.ValueKind == JsonValueKind.String)
+            {
+                var key = NormalizeTextureKey(targetEl.GetString());
+                var fromFile = fromEl.GetString();
+                if (key.Length > 0 && !string.IsNullOrWhiteSpace(fromFile) && !fromFile.Contains("{{", StringComparison.Ordinal))
+                {
+                    try
+                    {
+                        var full = Path.Combine(packDir, fromFile.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar));
+                        if (File.Exists(full))
+                        {
+                            loadMap[key] = Path.GetFullPath(full);
+                        }
+                    }
+                    catch
+                    {
+                        // 非法路径，忽略该贴图映射
+                    }
+                }
+            }
+
+            foreach (var prop in element.EnumerateObject())
+            {
+                CollectLoadTargets(prop.Value, packDir, loadMap);
+            }
+        }
+        else if (element.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var item in element.EnumerateArray())
+            {
+                CollectLoadTargets(item, packDir, loadMap);
+            }
+        }
+    }
+
+    private static void IndexCandidate(string file, JsonElement root, IndexContext ctx)
+    {
+        var foundPatch = false;
+
+        void Visit(JsonElement element)
+        {
+            if (element.ValueKind == JsonValueKind.Object)
+            {
+                if (element.TryGetProperty("Target", out var targetEl) &&
+                    targetEl.ValueKind == JsonValueKind.String &&
+                    element.TryGetProperty("Entries", out var entriesEl) &&
+                    entriesEl.ValueKind == JsonValueKind.Object)
+                {
+                    var target = targetEl.GetString() ?? string.Empty;
+                    if (TryGetKind(target, out var kind))
+                    {
+                        foundPatch = true;
+                        if (kind == ModItemKind.Hat)
+                        {
+                            AddHatEntries(entriesEl, ctx);
+                        }
+                        else
+                        {
+                            AddEntries(entriesEl, kind, ctx);
+                        }
+                    }
+                }
+
+                foreach (var prop in element.EnumerateObject())
+                {
+                    Visit(prop.Value);
+                }
+            }
+            else if (element.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var item in element.EnumerateArray())
+                {
+                    Visit(item);
+                }
+            }
+        }
+
+        Visit(root);
+
+        // 直接存放 Data/Objects 字典的独立文件（Action: Load 引用的情况）
+        var fileName = Path.GetFileName(file);
+        if (!foundPatch && fileName.Contains("object", StringComparison.OrdinalIgnoreCase) && root.ValueKind == JsonValueKind.Object)
+        {
+            var looksLikeEntries = root.EnumerateObject().Take(5).Any(p =>
+                p.Value.ValueKind == JsonValueKind.Object &&
+                (p.Value.TryGetProperty("Name", out _) || p.Value.TryGetProperty("Texture", out _) ||
+                 p.Value.TryGetProperty("DisplayName", out _)));
+            if (looksLikeEntries)
+            {
+                AddEntries(root, ModItemKind.Object, ctx);
+            }
+        }
+    }
+
+    private static bool TryGetKind(string target, out ModItemKind kind)
+    {
+        switch (target.Replace('\\', '/').Trim().ToLowerInvariant())
+        {
+            case "data/objects":
+                kind = ModItemKind.Object;
+                return true;
+            case "data/bigcraftables":
+                kind = ModItemKind.BigCraftable;
+                return true;
+            case "data/weapons":
+                kind = ModItemKind.Weapon;
+                return true;
+            case "data/trinkets":
+                kind = ModItemKind.Trinket;
+                return true;
+            case "data/shirts":
+                kind = ModItemKind.Shirt;
+                return true;
+            case "data/pants":
+                kind = ModItemKind.Pants;
+                return true;
+            case "data/hats":
+                kind = ModItemKind.Hat;
+                return true;
+            default:
+                kind = ModItemKind.Object;
+                return false;
+        }
+    }
+
+    private static void AddEntries(JsonElement entries, ModItemKind kind, IndexContext ctx)
     {
         foreach (var prop in entries.EnumerateObject())
         {
@@ -294,18 +435,18 @@ public static class ModItemIndex
             var rawTexture = GetString(value, "Texture");
             var spriteIndex = GetInt(value, "SpriteIndex", 0);
 
-            var name = ResolveText(rawDisplayName, i18n, modId);
+            var name = ResolveText(rawDisplayName, ctx.I18n, ctx.ModId);
             if (string.IsNullOrWhiteSpace(name))
             {
-                name = ResolveText(rawName, i18n, modId);
+                name = ResolveText(rawName, ctx.I18n, ctx.ModId);
             }
             if (string.IsNullOrWhiteSpace(name))
             {
                 name = rawName ?? prop.Name;
             }
 
-            var description = ResolveText(rawDescription, i18n, modId) ?? string.Empty;
-            var texture = ResolveTexture(modDir, rawTexture, bigCraftable, ref pngIndex);
+            var description = ResolveText(rawDescription, ctx.I18n, ctx.ModId) ?? string.Empty;
+            var texture = ResolveTexture(ctx, rawTexture, kind);
 
             var dto = new ModItemDto
             {
@@ -313,18 +454,79 @@ public static class ModItemIndex
                 Description = description.Trim(),
                 Texture = texture,
                 SpriteIndex = spriteIndex,
-                BigCraftable = bigCraftable,
+                BigCraftable = kind == ModItemKind.BigCraftable,
+                CellWidth = 16,
+                CellHeight = kind == ModItemKind.BigCraftable ? 32 : 16,
             };
 
-            result[prop.Name] = dto;
-            if (!string.IsNullOrWhiteSpace(rawName))
+            RegisterItem(prop.Name, rawName, dto, ctx.Result);
+        }
+    }
+
+    // Data/Hats 的条目是斜杠分隔字符串：名称/描述/是否显示头发/是否忽略发型偏移/…/显示名/SpriteIndex/贴图
+    private static void AddHatEntries(JsonElement entries, IndexContext ctx)
+    {
+        foreach (var prop in entries.EnumerateObject())
+        {
+            if (prop.Value.ValueKind != JsonValueKind.String)
             {
-                result.TryAdd(rawName, dto);
+                continue;
             }
-            if (!string.IsNullOrWhiteSpace(dto.Name))
+
+            var parts = (prop.Value.GetString() ?? string.Empty).Split('/');
+            if (parts.Length == 0)
             {
-                result.TryAdd(dto.Name, dto);
+                continue;
             }
+
+            var rawName = parts[0].Trim();
+            var rawDescription = parts.Length > 1 ? parts[1] : string.Empty;
+            var rawDisplayName = parts.Length > 5 ? parts[5] : string.Empty;
+            var spriteIndex = 0;
+            if (parts.Length > 6)
+            {
+                int.TryParse(parts[6].Trim(), out spriteIndex);
+            }
+            var rawTexture = parts.Length > 7 ? parts[7].Trim() : null;
+
+            var name = ResolveText(rawDisplayName, ctx.I18n, ctx.ModId);
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                name = ResolveText(rawName, ctx.I18n, ctx.ModId);
+            }
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                name = rawName;
+            }
+
+            var description = ResolveText(rawDescription, ctx.I18n, ctx.ModId) ?? string.Empty;
+            var texture = ResolveTexture(ctx, rawTexture, ModItemKind.Hat);
+
+            var dto = new ModItemDto
+            {
+                Name = name.Trim(),
+                Description = description.Trim(),
+                Texture = texture,
+                SpriteIndex = spriteIndex,
+                BigCraftable = false,
+                CellWidth = 20,
+                CellHeight = 20,
+            };
+
+            RegisterItem(prop.Name, rawName, dto, ctx.Result);
+        }
+    }
+
+    private static void RegisterItem(string itemId, string? rawName, ModItemDto dto, Dictionary<string, ModItemDto> result)
+    {
+        result[itemId] = dto;
+        if (!string.IsNullOrWhiteSpace(rawName))
+        {
+            result.TryAdd(rawName, dto);
+        }
+        if (!string.IsNullOrWhiteSpace(dto.Name))
+        {
+            result.TryAdd(dto.Name, dto);
         }
     }
 
@@ -469,17 +671,37 @@ public static class ModItemIndex
         return text;
     }
 
-    private static string? ResolveTexture(
-        string modDir,
-        string? raw,
-        bool bigCraftable,
-        ref Dictionary<string, List<string>>? pngIndex)
+    private static string NormalizeTextureKey(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return string.Empty;
+        }
+
+        var key = raw.Replace('\\', '/').Trim().TrimStart('/');
+        if (key.StartsWith("Mods/", StringComparison.OrdinalIgnoreCase))
+        {
+            key = key[5..];
+        }
+        return key.ToLowerInvariant();
+    }
+
+    private static string? ResolveTexture(IndexContext ctx, string? raw, ModItemKind kind)
     {
         if (string.IsNullOrWhiteSpace(raw))
         {
             return null;
         }
 
+        // 优先使用 Content Patcher 的 Load 映射（模组自定义资源名 -> 实际 png 文件）
+        var key = NormalizeTextureKey(raw);
+        if (key.Length > 0 && ctx.LoadMap.TryGetValue(key, out var loaded) && File.Exists(loaded))
+        {
+            return loaded;
+        }
+
+        var modDir = ctx.PackDir;
+        var bigCraftable = kind == ModItemKind.BigCraftable;
         var normalized = raw.Replace('\\', '/').Trim();
         var relative = normalized;
         if (normalized.StartsWith("Mods/", StringComparison.OrdinalIgnoreCase))
@@ -509,14 +731,14 @@ public static class ModItemIndex
         }
 
         // 按文件名在模组目录内查找贴图
-        pngIndex ??= BuildPngIndex(modDir);
+        ctx.PngIndex ??= BuildPngIndex(modDir);
         var baseName = Path.GetFileName(relative);
         if (!baseName.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
         {
             baseName += ".png";
         }
 
-        if (!pngIndex.TryGetValue(baseName, out var matches) || matches.Count == 0)
+        if (!ctx.PngIndex.TryGetValue(baseName, out var matches) || matches.Count == 0)
         {
             return null;
         }

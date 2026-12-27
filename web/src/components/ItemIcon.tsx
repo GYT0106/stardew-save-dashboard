@@ -37,11 +37,13 @@ const TOOL_TYPES = new Set([
   'FishingRod',
   'Pan',
   'Wand',
-  'Slingshot',
   'Shears',
   'MilkPail',
   'ReturnScepter',
 ]);
+
+// 弹弓虽然属于工具，但游戏里它的图标绘制在武器贴图（TileSheets/weapons）上
+const WEAPON_SHEET_TYPES = new Set(['MeleeWeapon', 'Weapon', 'Slingshot']);
 
 function tileSpec(sheet: string, index: number, cols: number, size: number): IconSpec {
   return {
@@ -56,7 +58,7 @@ function tileSpec(sheet: string, index: number, cols: number, size: number): Ico
 function iconSpec(item: InventoryItemDto): IconSpec | null {
   const menuIndex = item.menuIndex >= 0 ? item.menuIndex : item.parentSheetIndex;
 
-  if (item.type === 'MeleeWeapon' || item.type === 'Weapon') {
+  if (WEAPON_SHEET_TYPES.has(item.type)) {
     return menuIndex >= 0 ? tileSpec('TileSheets/weapons.xnb', menuIndex, 8, 16) : null;
   }
 
@@ -122,43 +124,99 @@ export function ItemIcon({ item, modItem }: ItemIconProps) {
 
     let cancelled = false;
 
-    // 模组物品：使用模组自带贴图与 SpriteIndex 绘制
-    if (modItem) {
-      const texture = modItem.texture;
-      if (!texture) {
+    // 原版贴图绘制；模组贴图缺失或越界时也回退到这里
+    const drawVanilla = (): void => {
+      const spec = iconSpec(item);
+      if (!spec) {
         const ctx = canvas.getContext('2d');
         ctx?.clearRect(0, 0, canvas.width, canvas.height);
         return;
       }
 
-      void loadModImage(texture)
-        .then((img) => {
-          if (cancelled || !canvas) {
+      void loadTexture(spec.sheet)
+        .then((texture) => {
+          if (cancelled) {
             return;
           }
           const ctx = canvas.getContext('2d');
           if (!ctx) {
             return;
           }
+
           ctx.imageSmoothingEnabled = false;
           ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-          const cellH = modItem.bigCraftable ? 32 : 16;
-          const cols = Math.max(1, Math.floor(img.width / 16));
-          const index = Math.max(0, modItem.spriteIndex);
-          const sx = (index % cols) * 16;
-          const sy = Math.floor(index / cols) * cellH;
-          if (sx + 16 > img.width || sy + cellH > img.height) {
+          if (spec.dynamic) {
+            // 帽子贴图每格 20x20，按贴图宽度计算列数
+            const cols = Math.max(1, Math.floor(texture.width / 20));
+            const index = item.parentSheetIndex;
+            const sx = (index % cols) * 20;
+            const sy = Math.floor(index / cols) * 20;
+            if (sx + 20 <= texture.width && sy + 20 <= texture.height) {
+              ctx.drawImage(texture, sx, sy, 20, 20, 0, 0, canvas.width, canvas.height);
+            }
             return;
           }
-          if (modItem.bigCraftable) {
-            ctx.drawImage(img, sx, sy, 16, cellH, 16, 0, 32, 64);
-          } else {
-            ctx.drawImage(img, sx, sy, 16, 16, 0, 0, canvas.width, canvas.height);
+
+          if (spec.sx + spec.sw > texture.width || spec.sy + spec.sh > texture.height) {
+            return;
           }
+
+          if (spec.tall) {
+            // 大型可制作物：16x32 的贴图按 2 倍绘制并居中
+            ctx.drawImage(texture, spec.sx, spec.sy, spec.sw, spec.sh, 16, 0, 32, 64);
+            return;
+          }
+
+          ctx.drawImage(texture, spec.sx, spec.sy, spec.sw, spec.sh, 0, 0, canvas.width, canvas.height);
         })
         .catch(() => {
           // 贴图缺失时保持空槽
+        });
+    };
+
+    // 模组物品：使用模组自带贴图与 SpriteIndex 绘制
+    if (modItem?.texture) {
+      const texture = modItem.texture;
+      const cellWidth = modItem.cellWidth ?? 16;
+      const cellHeight = modItem.cellHeight ?? (modItem.bigCraftable ? 32 : 16);
+
+      void loadModImage(texture)
+        .then((img) => {
+          if (cancelled) {
+            return;
+          }
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            return;
+          }
+
+          const cols = Math.max(1, Math.floor(img.width / cellWidth));
+          const index = Math.max(0, modItem.spriteIndex);
+          const sx = (index % cols) * cellWidth;
+          const sy = Math.floor(index / cols) * cellHeight;
+          if (sx >= img.width || sy >= img.height) {
+            drawVanilla();
+            return;
+          }
+
+          // 个别模组贴图尺寸略小于标准格子（如 15x16），按实际可用区域裁剪
+          const sw = Math.min(cellWidth, img.width - sx);
+          const sh = Math.min(cellHeight, img.height - sy);
+
+          ctx.imageSmoothingEnabled = false;
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+          if (modItem.bigCraftable) {
+            ctx.drawImage(img, sx, sy, sw, sh, 16, 0, 32, 64);
+          } else {
+            ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            drawVanilla();
+          }
         });
 
       return () => {
@@ -166,52 +224,7 @@ export function ItemIcon({ item, modItem }: ItemIconProps) {
       };
     }
 
-    const spec = iconSpec(item);
-    if (!spec) {
-      return;
-    }
-
-    void loadTexture(spec.sheet)
-      .then((texture) => {
-        if (cancelled || !canvas) {
-          return;
-        }
-
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          return;
-        }
-
-        ctx.imageSmoothingEnabled = false;
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-        if (spec.dynamic) {
-          // 帽子贴图每格 20x20，按贴图宽度计算列数
-          const cols = Math.max(1, Math.floor(texture.width / 20));
-          const index = item.parentSheetIndex;
-          const sx = (index % cols) * 20;
-          const sy = Math.floor(index / cols) * 20;
-          if (sx + 20 <= texture.width && sy + 20 <= texture.height) {
-            ctx.drawImage(texture, sx, sy, 20, 20, 0, 0, canvas.width, canvas.height);
-          }
-          return;
-        }
-
-        if (spec.sx + spec.sw > texture.width || spec.sy + spec.sh > texture.height) {
-          return;
-        }
-
-        if (spec.tall) {
-          // 大型可制作物：16x32 的贴图按 2 倍绘制并居中
-          ctx.drawImage(texture, spec.sx, spec.sy, spec.sw, spec.sh, 16, 0, 32, 64);
-          return;
-        }
-
-        ctx.drawImage(texture, spec.sx, spec.sy, spec.sw, spec.sh, 0, 0, canvas.width, canvas.height);
-      })
-      .catch(() => {
-        // 贴图缺失时保持空槽
-      });
+    drawVanilla();
 
     return () => {
       cancelled = true;

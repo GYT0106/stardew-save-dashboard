@@ -110,6 +110,8 @@ export interface ModItemDto {
   texture: string | null;
   spriteIndex: number;
   bigCraftable: boolean;
+  cellWidth?: number;
+  cellHeight?: number;
 }
 
 export interface ModItemsResponse {
