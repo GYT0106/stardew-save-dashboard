@@ -1,4 +1,4 @@
-import { isEnglish, langFile } from './i18n';
+import { isEnglish, langFile, t } from './i18n';
 import { loadXnbJson } from './xnb';
 
 export interface ItemLike {
@@ -341,7 +341,7 @@ function lookupName(item: ItemLike, dict: Record<string, string>): string | null
   }
 
   if (item.bigCraftable && /^rarecrow$/i.test(raw)) {
-    return low.get('rarecrow_1_name') ?? '珍奇乌鸦';
+    return low.get('rarecrow_1_name') ?? t('珍奇乌鸦', 'Rarecrow');
   }
 
   // 8. 通用查找
@@ -410,7 +410,7 @@ function lookupDescription(item: ItemLike, dict: Record<string, string>): string
   }
 
   if (item.bigCraftable && /^rarecrow$/i.test(raw)) {
-    return '将它们全部收齐！';
+    return t('将它们全部收齐！', 'Collect them all!');
   }
 
   if (type === 'Object' && raw === 'Egg') {
