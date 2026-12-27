@@ -22,6 +22,14 @@ public sealed class ChestDto
     public string Kind { get; set; } = "Chest";
     public string Name { get; set; } = "Chest";
     public string ItemId { get; set; } = string.Empty;
+    public string Type { get; set; } = "Chest";
+    public int ParentSheetIndex { get; set; } = -1;
+    public bool BigCraftable { get; set; } = true;
+    public string SpecialChestType { get; set; } = "None";
+    public int ColorR { get; set; }
+    public int ColorG { get; set; }
+    public int ColorB { get; set; }
+    public int ColorA { get; set; } = 255;
     public string Location { get; set; } = string.Empty;
     public string LocationType { get; set; } = string.Empty;
     public int TileX { get; set; }
@@ -81,7 +89,11 @@ public static class SaveInspector
                 continue;
             }
 
-            if ((string?)element.Attribute(XName.Get("type", XsiNamespace)) != "Chest")
+            // 普通箱子、大箱子、祝尼魔箱、迷你冰箱以及模组自定义箱子（继承 Chest 的类型）
+            var chestType = (string?)element.Attribute(XName.Get("type", XsiNamespace)) ?? string.Empty;
+            if (!chestType.Equals("Chest", StringComparison.OrdinalIgnoreCase) &&
+                !chestType.EndsWith("Chest", StringComparison.OrdinalIgnoreCase) &&
+                !chestType.Equals("Mini-Fridge", StringComparison.OrdinalIgnoreCase))
             {
                 continue;
             }
@@ -107,9 +119,23 @@ public static class SaveInspector
                 Kind = (string?)element.Element("name") ?? "Chest",
                 Name = (string?)element.Element("name") ?? "Chest",
                 ItemId = (string?)element.Element("itemId") ?? string.Empty,
+                Type = chestType,
+                ParentSheetIndex = ParseInt((string?)element.Element("parentSheetIndex"), -1),
+                BigCraftable = !string.Equals((string?)element.Element("bigCraftable"), "false", StringComparison.OrdinalIgnoreCase),
+                SpecialChestType = (string?)element.Element("specialChestType") ?? "None",
                 Location = ResolveLocationName(objectsElement, out var locationType),
                 LocationType = locationType,
             };
+
+            // 玩家染色后的箱子颜色（未染色时为黑色，表示使用默认外观）
+            var choiceColor = element.Element("playerChoiceColor");
+            if (choiceColor is not null)
+            {
+                chest.ColorR = ParseInt((string?)choiceColor.Element("R"));
+                chest.ColorG = ParseInt((string?)choiceColor.Element("G"));
+                chest.ColorB = ParseInt((string?)choiceColor.Element("B"));
+                chest.ColorA = ParseInt((string?)choiceColor.Element("A"), 255);
+            }
 
             var tile = element.Element("tileLocation");
             if (tile is not null)

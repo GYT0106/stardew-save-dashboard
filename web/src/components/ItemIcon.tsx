@@ -4,7 +4,7 @@ import { loadTexture } from '../lib/xnb';
 
 const modImageCache = new Map<string, Promise<HTMLImageElement>>();
 
-function loadModImage(path: string): Promise<HTMLImageElement> {
+export function loadModImage(path: string): Promise<HTMLImageElement> {
   let promise = modImageCache.get(path);
   if (!promise) {
     promise = new Promise<HTMLImageElement>((resolve, reject) => {

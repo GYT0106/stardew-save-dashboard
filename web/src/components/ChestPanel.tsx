@@ -6,6 +6,7 @@ import { resolveItemDisplay } from '../lib/itemDisplay';
 import { loadItemNames } from '../lib/itemNames';
 import { locationLabel } from '../lib/locations';
 import { loadModItemsLower } from '../lib/modItems';
+import { ChestSprite } from './ChestSprite';
 import { ItemIcon } from './ItemIcon';
 import { ItemTooltip, type TooltipItem, type TooltipState } from './ItemTooltip';
 import { LocationMap, type MapChest } from './LocationMap';
@@ -38,6 +39,8 @@ interface DisplayItem {
 interface DisplayChest {
   key: string;
   kindLabel: string;
+  source: ChestDto;
+  modItem: ModItemDto | null;
   location: string;
   locationType: string;
   locationLabel: string;
@@ -52,32 +55,56 @@ interface FilteredEntry {
   matched: DisplayItem[] | null;
 }
 
-const CHEST_KIND_LABEL: Record<string, string> = {
-  Chest: '箱子',
-  BigChest: '大箱子',
-  'Mini-Fridge': '迷你冰箱',
-  冰箱: '冰箱',
-};
-
 const CHEST_SLOT_COUNT = 36;
 
-function kindLabel(kind: string): string {
-  return CHEST_KIND_LABEL[kind] ?? kind;
-}
+// 原版各类箱子的中文名称（模组箱子使用模组物品自身的名称）
+function chestKindLabel(chest: ChestDto, modItem: ModItemDto | null): string {
+  if (modItem?.name) {
+    return modItem.name;
+  }
 
-function ChestIcon() {
-  return (
-    <svg className="chest-icon" viewBox="0 0 16 14" width="32" height="28" aria-hidden="true">
-      <rect x="1" y="1" width="14" height="5" fill="#b3742f" />
-      <rect x="1" y="1" width="14" height="1" fill="#e0a45c" />
-      <rect x="1" y="6" width="14" height="7" fill="#8a5524" />
-      <rect x="1" y="12" width="14" height="1" fill="#4a2c12" />
-      <rect x="1" y="1" width="1" height="12" fill="#4a2c12" />
-      <rect x="14" y="1" width="1" height="12" fill="#4a2c12" />
-      <rect x="7" y="5" width="2" height="3" fill="#f2c14e" />
-      <rect x="7" y="7" width="2" height="1" fill="#b98a1e" />
-    </svg>
-  );
+  const special = chest.specialChestType ?? 'None';
+  if (special === 'BigChest') {
+    return '大箱子';
+  }
+  if (special === 'JunimoChest') {
+    return '祝尼魔箱';
+  }
+  if (special === 'MiniShippingBin') {
+    return '迷你出货箱';
+  }
+  if (special === 'AutoLoader') {
+    return '自动装载箱';
+  }
+  if (special === 'Enricher') {
+    return '施肥箱';
+  }
+
+  if (chest.itemId === 'BigChest') {
+    return '大箱子';
+  }
+  if (chest.itemId === 'BigStoneChest') {
+    return '石制大箱子';
+  }
+  if (chest.itemId === '256' || chest.name === 'JunimoChest') {
+    return '祝尼魔箱';
+  }
+  if (chest.itemId === '248' || chest.name === 'MiniShippingBin') {
+    return '迷你出货箱';
+  }
+  if (chest.itemId === '232' || chest.name === 'StoneChest') {
+    return '石箱';
+  }
+  if (chest.name === '冰箱') {
+    return '冰箱';
+  }
+  if (chest.itemId === '216' || chest.name === 'Mini-Fridge') {
+    return '迷你冰箱';
+  }
+  if (chest.itemId === '130' || chest.name === 'Chest') {
+    return '箱子';
+  }
+  return chest.name || chest.kind;
 }
 
 function toMapChests(chests: DisplayChest[]): MapChest[] {
@@ -229,9 +256,16 @@ export function ChestPanel({ saveId, whichFarm, houseUpgradeLevel = 0 }: ChestPa
       return [];
     }
 
-    return chests.map((chest, index) => ({
+    return chests.map((chest, index) => {
+      const modChest =
+        modItems?.get((chest.itemId || '').toLowerCase()) ??
+        modItems?.get((chest.name || '').toLowerCase()) ??
+        null;
+      return {
       key: `${index}`,
-      kindLabel: kindLabel(chest.kind),
+      kindLabel: chestKindLabel(chest, modChest),
+      source: chest,
+      modItem: modChest,
       location: chest.location,
       locationType: chest.locationType,
       locationLabel: locationLabel(chest.location || chest.locationType),
@@ -288,7 +322,8 @@ export function ChestPanel({ saveId, whichFarm, houseUpgradeLevel = 0 }: ChestPa
         };
       }),
       totalStack: chest.items.reduce((total, item) => total + item.stack, 0),
-    }));
+      };
+    });
   }, [chests, names, modItems]);
 
   const keyword = search.trim().toLowerCase();
@@ -437,7 +472,7 @@ export function ChestPanel({ saveId, whichFarm, houseUpgradeLevel = 0 }: ChestPa
                 onClick={() => setSelectedKey(chest.key)}
               >
                 <div className="chest-card-head">
-                  <ChestIcon />
+                  <ChestSprite chest={chest.source} modItem={chest.modItem} size={36} />
                   <div className="chest-card-title">
                     <span className="chest-kind">{chest.kindLabel}</span>
                     <span className="chest-location">
@@ -481,7 +516,9 @@ export function ChestPanel({ saveId, whichFarm, houseUpgradeLevel = 0 }: ChestPa
             <div className="modal-backdrop" onClick={() => setSelectedKey(null)}>
               <div className="modal chest-modal" onClick={(event) => event.stopPropagation()}>
                 <div className="modal-head">
-                  <div>
+                  <div className="chest-modal-title">
+                    <ChestSprite chest={selected.source} modItem={selected.modItem} size={34} />
+                    <div>
                     <h3 className="modal-title">
                       {selected.kindLabel} · {selected.locationLabel}
                     </h3>
@@ -489,6 +526,7 @@ export function ChestPanel({ saveId, whichFarm, houseUpgradeLevel = 0 }: ChestPa
                       位置：{locationLabel(selected.location || '')} ({selected.tileX}, {selected.tileY}) · 共{' '}
                       {selected.items.length} 种物品 / {selected.totalStack} 个
                     </span>
+                    </div>
                   </div>
                   <button
                     type="button"

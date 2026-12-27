@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from 'react';
 import type { FarmBuildingDto } from '../api/client';
 import { BASE_TILE, composeFarmMap, composeInteriorMap, type FarmTerrain } from '../lib/farmTerrain';
 import type { MapChest } from './LocationMap';
@@ -304,7 +311,14 @@ export function TerrainMap({
         <div
           ref={viewportRef}
           className={`terrain-viewport${compact ? ' compact' : ''}${dragging ? ' dragging' : ''}`}
-          style={terrain ? { aspectRatio: `${terrain.cols} / ${terrain.rows}` } : undefined}
+          style={
+            terrain
+              ? ({
+                  aspectRatio: `${terrain.cols} / ${terrain.rows}`,
+                  '--map-ratio': String(terrain.cols / terrain.rows),
+                } as CSSProperties)
+              : undefined
+          }
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={endDrag}

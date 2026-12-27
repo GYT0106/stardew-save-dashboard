@@ -54,6 +54,14 @@ export interface ChestDto {
   kind: string;
   name: string;
   itemId: string;
+  type?: string;
+  parentSheetIndex?: number;
+  bigCraftable?: boolean;
+  specialChestType?: string;
+  colorR?: number;
+  colorG?: number;
+  colorB?: number;
+  colorA?: number;
   location: string;
   locationType: string;
   tileX: number;
