@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
-import { buildCollectionDetail, type CollectionDetail, type CollectionKey } from '../lib/collections';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { buildCollectionDetail, type CollectionDetail, type CollectionItem, type CollectionKey } from '../lib/collections';
+import { buildCollectionTooltip } from '../lib/collectionTooltip';
 import type { FarmerData } from '../lib/save';
+import { ItemTooltip, type TooltipState } from './ItemTooltip';
 
 interface CollectionModalProps {
   category: CollectionKey | null;
@@ -14,6 +16,47 @@ export function CollectionModal({ category, farmer, onClose }: CollectionModalPr
   const [detail, setDetail] = useState<CollectionDetail | null>(null);
   const [filter, setFilter] = useState<Filter>('all');
   const [error, setError] = useState<string | null>(null);
+  const [tooltip, setTooltip] = useState<TooltipState | null>(null);
+  const hoverRef = useRef<{ key: string; x: number; y: number } | null>(null);
+
+  // 关闭或切换条目筛选时收起悬停详情
+  useEffect(() => {
+    hoverRef.current = null;
+    setTooltip(null);
+  }, [category, filter]);
+
+  const clearTooltip = (): void => {
+    hoverRef.current = null;
+    setTooltip(null);
+  };
+
+  // 悬停收集条目时按原版与 wiki 资料显示具体详情
+  const handleHover = (item: CollectionItem, x: number, y: number): void => {
+    if (!category) {
+      return;
+    }
+    const key = `${item.id}|${item.nameEn}`;
+    const active = hoverRef.current;
+    if (active && active.key === key) {
+      active.x = x;
+      active.y = y;
+      setTooltip((prev) => (prev ? { ...prev, x, y } : prev));
+      return;
+    }
+    hoverRef.current = { key, x, y };
+    setTooltip(null);
+    const targetCategory = category;
+    void buildCollectionTooltip(targetCategory, item, farmer.name)
+      .then((tip) => {
+        const current = hoverRef.current;
+        if (current && current.key === key) {
+          setTooltip({ item: tip, x: current.x, y: current.y });
+        }
+      })
+      .catch(() => {
+        // 详情读取失败时不显示提示
+      });
+  };
 
   useEffect(() => {
     if (!category) {
@@ -133,7 +176,9 @@ export function CollectionModal({ category, farmer, onClose }: CollectionModalPr
                 <div
                   key={item.id}
                   className={`collection-item${item.obtained ? ' obtained' : ' missing'}`}
-                  title={item.nameEn}
+                  onMouseEnter={(event) => handleHover(item, event.clientX, event.clientY)}
+                  onMouseMove={(event) => handleHover(item, event.clientX, event.clientY)}
+                  onMouseLeave={clearTooltip}
                 >
                   <span className="collection-mark">{item.obtained ? '✓' : '○'}</span>
                   <span className="collection-name">{item.name}</span>
@@ -147,6 +192,7 @@ export function CollectionModal({ category, farmer, onClose }: CollectionModalPr
         ) : !error ? (
           <p className="hint">正在读取收集数据…</p>
         ) : null}
+        <ItemTooltip tooltip={tooltip} />
       </div>
     </div>
   );

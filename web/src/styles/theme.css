@@ -1118,6 +1118,13 @@ select {
   border: 2px solid rgba(122, 83, 48, 0.28);
   background: rgba(255, 250, 232, 0.65);
   font-size: 14px;
+  cursor: help;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.collection-item:hover {
+  border-color: var(--gold);
+  background: rgba(255, 246, 214, 0.95);
 }
 
 .collection-item.missing {
@@ -1306,7 +1313,7 @@ select {
 .item-tooltip {
   position: fixed;
   z-index: 400;
-  width: 260px;
+  width: 300px;
   padding: 8px 10px;
   background: #f8e4b8;
   border: 3px solid var(--wood-dark);
@@ -1322,6 +1329,54 @@ select {
 .item-tooltip-name {
   font-size: 15px;
   margin-bottom: 2px;
+}
+
+.item-tooltip-category {
+  font-size: 12px;
+  color: var(--ink-soft);
+  margin-bottom: 2px;
+}
+
+/* 原版提示里的属性/附魔行 */
+.item-tooltip-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.item-tooltip-line.danger {
+  color: #9c2b1b;
+}
+
+.item-tooltip-line.accent {
+  color: #007878;
+}
+
+.item-tooltip-line.forged {
+  color: #8b1a1a;
+}
+
+.item-tooltip-line.enchant {
+  color: rgb(120, 0, 210);
+}
+
+.item-tooltip-line.enchant.secondary {
+  color: rgb(120, 50, 100);
+}
+
+.item-tooltip-divider {
+  margin: 6px 0 4px;
+  border-top: 2px solid rgba(207, 147, 103, 0.8);
+}
+
+.tooltip-icon {
+  flex: none;
+  display: block;
+  width: 18px;
+  height: 18px;
+  image-rendering: pixelated;
 }
 
 .item-tooltip-name.q1 {
@@ -1343,6 +1398,12 @@ select {
 .item-tooltip-desc {
   color: var(--ink);
   white-space: pre-wrap;
+}
+
+.item-tooltip-attachments {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px dashed rgba(207, 147, 103, 0.7);
 }
 
 .item-tooltip-meta {

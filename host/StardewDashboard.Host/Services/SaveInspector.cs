@@ -2,6 +2,12 @@ using System.Xml.Linq;
 
 namespace StardewDashboard.Services;
 
+public sealed class EnchantmentDto
+{
+    public string Type { get; set; } = string.Empty;
+    public int Level { get; set; } = 1;
+}
+
 public sealed class ChestItemDto
 {
     public string Name { get; set; } = string.Empty;
@@ -14,6 +20,23 @@ public sealed class ChestItemDto
     public bool BigCraftable { get; set; }
     public string Preserve { get; set; } = string.Empty;
     public int PreservedParentSheetIndex { get; set; } = -1;
+    public int Category { get; set; }
+    public int Edibility { get; set; } = -300;
+    public int MinDamage { get; set; }
+    public int MaxDamage { get; set; }
+    public int WeaponSpeed { get; set; }
+    public int AddedPrecision { get; set; }
+    public int AddedDefense { get; set; }
+    public int AddedAreaOfEffect { get; set; }
+    public double Knockback { get; set; } = 1;
+    public double CritChance { get; set; } = 0.02;
+    public double CritMultiplier { get; set; } = 3;
+    public int WeaponType { get; set; } = 3;
+    public int SourceX { get; set; } = -1;
+    public int SourceY { get; set; } = -1;
+    public int SourceWidth { get; set; }
+    public int SourceHeight { get; set; }
+    public List<EnchantmentDto> Enchantments { get; set; } = new();
     public List<InventoryItemDto> Attachments { get; set; } = new();
 }
 
@@ -49,6 +72,23 @@ public sealed class InventoryItemDto
     public bool BigCraftable { get; set; }
     public string Preserve { get; set; } = string.Empty;
     public int PreservedParentSheetIndex { get; set; } = -1;
+    public int Category { get; set; }
+    public int Edibility { get; set; } = -300;
+    public int MinDamage { get; set; }
+    public int MaxDamage { get; set; }
+    public int WeaponSpeed { get; set; }
+    public int AddedPrecision { get; set; }
+    public int AddedDefense { get; set; }
+    public int AddedAreaOfEffect { get; set; }
+    public double Knockback { get; set; } = 1;
+    public double CritChance { get; set; } = 0.02;
+    public double CritMultiplier { get; set; } = 3;
+    public int WeaponType { get; set; } = 3;
+    public int SourceX { get; set; } = -1;
+    public int SourceY { get; set; } = -1;
+    public int SourceWidth { get; set; }
+    public int SourceHeight { get; set; }
+    public List<EnchantmentDto> Enchantments { get; set; } = new();
     public List<InventoryItemDto> Attachments { get; set; } = new();
 }
 
@@ -149,6 +189,7 @@ public static class SaveInspector
             {
                 foreach (var item in itemsElement.Elements())
                 {
+                    var details = ReadItemDetails(item);
                     chest.Items.Add(new ChestItemDto
                     {
                         Name = (string?)item.Element("name") ?? string.Empty,
@@ -161,6 +202,23 @@ public static class SaveInspector
                         BigCraftable = string.Equals((string?)item.Element("bigCraftable"), "true", StringComparison.OrdinalIgnoreCase),
                         Preserve = (string?)item.Element("preserve") ?? string.Empty,
                         PreservedParentSheetIndex = ParseInt((string?)item.Element("preservedParentSheetIndex"), -1),
+                        Category = details.Category,
+                        Edibility = details.Edibility,
+                        MinDamage = details.MinDamage,
+                        MaxDamage = details.MaxDamage,
+                        WeaponSpeed = details.WeaponSpeed,
+                        AddedPrecision = details.AddedPrecision,
+                        AddedDefense = details.AddedDefense,
+                        AddedAreaOfEffect = details.AddedAreaOfEffect,
+                        Knockback = details.Knockback,
+                        CritChance = details.CritChance,
+                        CritMultiplier = details.CritMultiplier,
+                        WeaponType = details.WeaponType,
+                        SourceX = details.SourceX,
+                        SourceY = details.SourceY,
+                        SourceWidth = details.SourceWidth,
+                        SourceHeight = details.SourceHeight,
+                        Enchantments = details.Enchantments,
                         Attachments = ReadAttachments(item),
                     });
                 }
@@ -199,6 +257,7 @@ public static class SaveInspector
                 continue;
             }
 
+            var details = ReadItemDetails(item);
             result.Slots.Add(new InventoryItemDto
             {
                 Type = type,
@@ -211,6 +270,23 @@ public static class SaveInspector
                 BigCraftable = string.Equals((string?)item.Element("bigCraftable"), "true", StringComparison.OrdinalIgnoreCase),
                 Preserve = (string?)item.Element("preserve") ?? string.Empty,
                 PreservedParentSheetIndex = ParseInt((string?)item.Element("preservedParentSheetIndex"), -1),
+                Category = details.Category,
+                Edibility = details.Edibility,
+                MinDamage = details.MinDamage,
+                MaxDamage = details.MaxDamage,
+                WeaponSpeed = details.WeaponSpeed,
+                AddedPrecision = details.AddedPrecision,
+                AddedDefense = details.AddedDefense,
+                AddedAreaOfEffect = details.AddedAreaOfEffect,
+                Knockback = details.Knockback,
+                CritChance = details.CritChance,
+                CritMultiplier = details.CritMultiplier,
+                WeaponType = details.WeaponType,
+                SourceX = details.SourceX,
+                SourceY = details.SourceY,
+                SourceWidth = details.SourceWidth,
+                SourceHeight = details.SourceHeight,
+                Enchantments = details.Enchantments,
                 Attachments = ReadAttachments(item),
             });
         }
@@ -242,6 +318,7 @@ public static class SaveInspector
                 continue;
             }
 
+            var details = ReadItemDetails(attachment);
             list.Add(new InventoryItemDto
             {
                 Type = (string?)attachment.Attribute(XName.Get("type", XsiNamespace)) ?? attachment.Name.LocalName,
@@ -254,10 +331,98 @@ public static class SaveInspector
                 BigCraftable = string.Equals((string?)attachment.Element("bigCraftable"), "true", StringComparison.OrdinalIgnoreCase),
                 Preserve = (string?)attachment.Element("preserve") ?? string.Empty,
                 PreservedParentSheetIndex = ParseInt((string?)attachment.Element("preservedParentSheetIndex"), -1),
+                Category = details.Category,
+                Edibility = details.Edibility,
+                MinDamage = details.MinDamage,
+                MaxDamage = details.MaxDamage,
+                WeaponSpeed = details.WeaponSpeed,
+                AddedPrecision = details.AddedPrecision,
+                AddedDefense = details.AddedDefense,
+                AddedAreaOfEffect = details.AddedAreaOfEffect,
+                Knockback = details.Knockback,
+                CritChance = details.CritChance,
+                CritMultiplier = details.CritMultiplier,
+                WeaponType = details.WeaponType,
+                SourceX = details.SourceX,
+                SourceY = details.SourceY,
+                SourceWidth = details.SourceWidth,
+                SourceHeight = details.SourceHeight,
+                Enchantments = details.Enchantments,
             });
         }
 
         return list;
+    }
+
+    private sealed class ItemDetails
+    {
+        public int Category { get; init; }
+        public int Edibility { get; init; } = -300;
+        public int MinDamage { get; init; }
+        public int MaxDamage { get; init; }
+        public int WeaponSpeed { get; init; }
+        public int AddedPrecision { get; init; }
+        public int AddedDefense { get; init; }
+        public int AddedAreaOfEffect { get; init; }
+        public double Knockback { get; init; } = 1;
+        public double CritChance { get; init; } = 0.02;
+        public double CritMultiplier { get; init; } = 3;
+        public int WeaponType { get; init; } = 3;
+        public int SourceX { get; init; } = -1;
+        public int SourceY { get; init; } = -1;
+        public int SourceWidth { get; init; }
+        public int SourceHeight { get; init; }
+        public List<EnchantmentDto> Enchantments { get; init; } = new();
+    }
+
+    // 读取物品的类别、食用恢复与武器属性、附魔（用于还原原版物品提示）
+    private static ItemDetails ReadItemDetails(XElement item)
+    {
+        var enchantments = new List<EnchantmentDto>();
+        foreach (var enchantment in item.Elements("enchantments"))
+        {
+            if (string.Equals((string?)enchantment.Attribute(XName.Get("nil", XsiNamespace)), "true", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+            var type = (string?)enchantment.Attribute(XName.Get("type", XsiNamespace));
+            if (string.IsNullOrWhiteSpace(type))
+            {
+                continue;
+            }
+            enchantments.Add(new EnchantmentDto
+            {
+                Type = type,
+                Level = Math.Max(1, ParseInt((string?)enchantment.Element("level"), 1)),
+            });
+        }
+
+        var rect = item.Element("defaultSourceRect");
+        var sourceX = rect is null ? -1 : ParseInt((string?)rect.Element("X"), -1);
+        var sourceY = rect is null ? -1 : ParseInt((string?)rect.Element("Y"), -1);
+        var sourceWidth = rect is null ? 0 : ParseInt((string?)rect.Element("Width"));
+        var sourceHeight = rect is null ? 0 : ParseInt((string?)rect.Element("Height"));
+
+        return new ItemDetails
+        {
+            Category = ParseInt((string?)item.Element("category")),
+            Edibility = ParseInt((string?)item.Element("edibility"), -300),
+            MinDamage = ParseInt((string?)item.Element("minDamage")),
+            MaxDamage = ParseInt((string?)item.Element("maxDamage")),
+            WeaponSpeed = ParseInt((string?)item.Element("speed")),
+            AddedPrecision = ParseInt((string?)item.Element("addedPrecision")),
+            AddedDefense = ParseInt((string?)item.Element("addedDefense")),
+            AddedAreaOfEffect = ParseInt((string?)item.Element("addedAreaOfEffect")),
+            Knockback = ParseDouble((string?)item.Element("knockback"), 1),
+            CritChance = ParseDouble((string?)item.Element("critChance"), 0.02),
+            CritMultiplier = ParseDouble((string?)item.Element("critMultiplier"), 3),
+            WeaponType = ParseInt((string?)item.Element("type"), 3),
+            SourceX = sourceX,
+            SourceY = sourceY,
+            SourceWidth = sourceWidth,
+            SourceHeight = sourceHeight,
+            Enchantments = enchantments,
+        };
     }
 
     // 读取存档中的当日天气与次日天气（1.6 存档保存在 locationWeather 的 Default 地点中）
@@ -473,5 +638,12 @@ public static class SaveInspector
     private static int ParseInt(string? value, int fallback = 0)
     {
         return int.TryParse(value, out var parsed) ? parsed : fallback;
+    }
+
+    private static double ParseDouble(string? value, double fallback = 0)
+    {
+        return double.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var parsed)
+            ? parsed
+            : fallback;
     }
 }

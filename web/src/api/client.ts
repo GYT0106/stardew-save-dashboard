@@ -36,6 +36,11 @@ export interface ServerEvent {
   revision: number;
 }
 
+export interface EnchantmentDto {
+  type: string;
+  level: number;
+}
+
 export interface ChestItemDto {
   name: string;
   itemId: string;
@@ -47,6 +52,23 @@ export interface ChestItemDto {
   bigCraftable: boolean;
   preserve: string;
   preservedParentSheetIndex: number;
+  category?: number;
+  edibility?: number;
+  minDamage?: number;
+  maxDamage?: number;
+  weaponSpeed?: number;
+  addedPrecision?: number;
+  addedDefense?: number;
+  addedAreaOfEffect?: number;
+  knockback?: number;
+  critChance?: number;
+  critMultiplier?: number;
+  weaponType?: number;
+  sourceX?: number;
+  sourceY?: number;
+  sourceWidth?: number;
+  sourceHeight?: number;
+  enchantments?: EnchantmentDto[];
   attachments?: InventoryItemDto[];
 }
 
@@ -111,6 +133,23 @@ export interface InventoryItemDto {
   bigCraftable: boolean;
   preserve: string;
   preservedParentSheetIndex: number;
+  category?: number;
+  edibility?: number;
+  minDamage?: number;
+  maxDamage?: number;
+  weaponSpeed?: number;
+  addedPrecision?: number;
+  addedDefense?: number;
+  addedAreaOfEffect?: number;
+  knockback?: number;
+  critChance?: number;
+  critMultiplier?: number;
+  weaponType?: number;
+  sourceX?: number;
+  sourceY?: number;
+  sourceWidth?: number;
+  sourceHeight?: number;
+  enchantments?: EnchantmentDto[];
   attachments?: InventoryItemDto[];
 }
 

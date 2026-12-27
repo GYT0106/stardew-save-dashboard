@@ -13,6 +13,141 @@ interface DecodedContent {
 
 let initialized = false;
 
+// 1.6.15 的 Data/Objects.xnb 使用的数据结构（xnb 库自带的方案字段不全，直接解码会错位）
+const GENERIC_SPAWN_ITEM_DATA = {
+  $Id: 'String',
+  $ItemId: 'String',
+  $RandomItemId: ['String'],
+  $MaxItems: 'Int32',
+  MinStack: 'Int32',
+  MaxStack: 'Int32',
+  Quality: 'Int32',
+  $ObjectInternalName: 'String',
+  $ObjectDisplayName: 'String',
+  $ObjectColor: 'String',
+  ToolUpgradeLevel: 'Int32',
+  IsRecipe: 'Boolean',
+  $StackModifiers: ['StardewValley.GameData.QuantityModifier'],
+  StackModifierMode: 'Int32',
+  $QualityModifiers: ['StardewValley.GameData.QuantityModifier'],
+  QualityModifierMode: 'Int32',
+  $ModData: { String: 'String' },
+  $PerItemCondition: 'String',
+};
+
+const GAME_DATA_SCHEMES = {
+  'StardewValley.GameData.Objects.ObjectData': {
+    $Name: 'String',
+    $DisplayName: 'String',
+    $Description: 'String',
+    $Type: 'String',
+    Category: 'Int32',
+    Price: 'Int32',
+    $Texture: 'String',
+    SpriteIndex: 'Int32',
+    ColorOverlayFromNextIndex: 'Boolean',
+    Edibility: 'Int32',
+    IsDrink: 'Boolean',
+    $Buffs: ['StardewValley.GameData.Objects.ObjectBuffData'],
+    GeodeDropsDefaultItems: 'Boolean',
+    $GeodeDrops: ['StardewValley.GameData.Objects.ObjectGeodeDropData'],
+    $ArtifactSpotChances: { String: 'Single' },
+    CanBeGivenAsGift: 'Boolean',
+    CanBeTrashed: 'Boolean',
+    ExcludeFromFishingCollection: 'Boolean',
+    ExcludeFromShippingCollection: 'Boolean',
+    ExcludeFromRandomSale: 'Boolean',
+    $ContextTags: ['String'],
+    $CustomFields: { String: 'String' },
+  },
+  'StardewValley.GameData.Objects.ObjectBuffData': {
+    $Id: 'String',
+    $BuffId: 'String',
+    $IconTexture: 'String',
+    IconSpriteIndex: 'Int32',
+    Duration: 'Int32',
+    IsDebuff: 'Boolean',
+    $GlowColor: 'String',
+    $CustomAttributes: 'StardewValley.GameData.Buffs.BuffAttributesData',
+    $CustomFields: { String: 'String' },
+  },
+  'StardewValley.GameData.Buffs.BuffAttributesData': {
+    CombatLevel: 'Single',
+    FarmingLevel: 'Single',
+    FishingLevel: 'Single',
+    MiningLevel: 'Single',
+    LuckLevel: 'Single',
+    ForagingLevel: 'Single',
+    MaxStamina: 'Single',
+    MagneticRadius: 'Single',
+    Speed: 'Single',
+    Defense: 'Single',
+    Attack: 'Single',
+    AttackMultiplier: 'Single',
+    Immunity: 'Single',
+    KnockbackMultiplier: 'Single',
+    WeaponSpeedMultiplier: 'Single',
+    CriticalChanceMultiplier: 'Single',
+    CriticalPowerMultiplier: 'Single',
+    WeaponPrecisionMultiplier: 'Single',
+  },
+  'StardewValley.GameData.Objects.ObjectGeodeDropData': {
+    ...GENERIC_SPAWN_ITEM_DATA,
+    $Condition: 'String',
+    Chance: 'Double',
+    $SetFlagOnPickup: 'String',
+    Precedence: 'Int32',
+  },
+  'StardewValley.GameData.GenericSpawnItemDataWithCondition': {
+    ...GENERIC_SPAWN_ITEM_DATA,
+    $Condition: 'String',
+  },
+  'StardewValley.GameData.GenericSpawnItemData': GENERIC_SPAWN_ITEM_DATA,
+  'StardewValley.GameData.QuantityModifier': {
+    $Id: 'String',
+    $Condition: 'String',
+    Modification: 'Int32',
+    Amount: 'Single',
+    $RandomAmount: ['Single'],
+  },
+  'StardewValley.GameData.Tools.ToolData': {
+    $ClassName: 'String',
+    $Name: 'String',
+    AttachmentSlots: 'Int32',
+    SalePrice: 'Int32',
+    $DisplayName: 'String',
+    $Description: 'String',
+    $Texture: 'String',
+    SpriteIndex: 'Int32',
+    MenuSpriteIndex: 'Int32',
+    UpgradeLevel: 'Int32',
+    $ConventionalUpgradeFrom: 'String',
+    $UpgradeFrom: ['StardewValley.GameData.Tools.ToolUpgradeData'],
+    CanBeLostOnDeath: 'Boolean',
+    $SetProperties: { String: 'String' },
+    $ModData: { String: 'String' },
+    $CustomFields: { String: 'String' },
+  },
+  'StardewValley.GameData.Tools.ToolUpgradeData': {
+    $Condition: 'String',
+    Price: 'Int32',
+    $RequireToolId: 'String',
+    $TradeItemId: 'String',
+    TradeItemAmount: 'Int32',
+  },
+  'StardewValley.GameData.TrinketData': {
+    $DisplayName: 'String',
+    $Description: 'String',
+    $Texture: 'String',
+    SheetIndex: 'Int32',
+    $TrinketEffectClass: 'String',
+    DropsNaturally: 'Boolean',
+    CanBeReforged: 'Boolean',
+    $CustomFields: { String: 'String' },
+    $ModData: { String: 'String' },
+  },
+};
+
 function init(): void {
   if (initialized) {
     return;
@@ -32,6 +167,7 @@ function init(): void {
   (core.setReaders as (value: unknown) => void)(merged);
   (core.addReaders as (value: unknown) => void)((SDV as AnyRecord).readers);
   (core.addSchemes as (value: unknown) => void)((SDV as AnyRecord).schemes);
+  (core.addSchemes as (value: unknown) => void)(GAME_DATA_SCHEMES);
   (core.addEnum as (value: unknown) => void)((SDV as AnyRecord).enums);
 
   initialized = true;

@@ -1,11 +1,20 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { fetchChests, fetchFarmInfo, type ChestDto, type FarmBuildingDto, type ModItemDto } from '../api/client';
+import {
+  fetchChests,
+  fetchFarmInfo,
+  type ChestDto,
+  type ChestItemDto,
+  type FarmBuildingDto,
+  type ModItemDto,
+} from '../api/client';
 import { farmMapFor } from '../lib/farmMaps';
 import { resolveItemDisplay } from '../lib/itemDisplay';
 import { loadItemNames } from '../lib/itemNames';
+import { attachmentLabel, buildTooltipExtras } from '../lib/itemTooltip';
 import { locationLabel } from '../lib/locations';
 import { loadModItemsLower } from '../lib/modItems';
+import { loadObjectData, type ObjectDataEntry } from '../lib/objectData';
 import { ChestSprite } from './ChestSprite';
 import { ItemIcon } from './ItemIcon';
 import { ItemTooltip, type TooltipItem, type TooltipState } from './ItemTooltip';
@@ -34,6 +43,8 @@ interface DisplayItem {
   description: string;
   modItem: ModItemDto | null;
   ammo: { name: string; stack: number } | null;
+  attachmentLines: string[];
+  source: ChestItemDto;
 }
 
 interface DisplayChest {
@@ -118,7 +129,34 @@ function toMapChests(chests: DisplayChest[]): MapChest[] {
   }));
 }
 
-function toTooltipItem(item: DisplayItem): TooltipItem {
+// 模糊匹配：支持子串，以及按顺序逐字匹配（如「金镰刀」可匹配「金色的镰刀」）
+function fuzzyTokenMatch(text: string, token: string): boolean {
+  if (text.includes(token)) {
+    return true;
+  }
+  let pos = 0;
+  for (const ch of token) {
+    const hit = text.indexOf(ch, pos);
+    if (hit < 0) {
+      return false;
+    }
+    pos = hit + 1;
+  }
+  return true;
+}
+
+// 空格分隔多个关键词时需全部匹配（中文名或英文名任一满足即可）
+function matchesKeyword(name: string, nameEn: string, keyword: string): boolean {
+  const tokens = keyword.split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) {
+    return true;
+  }
+  const zh = name.toLowerCase();
+  const en = nameEn.toLowerCase();
+  return tokens.every((token) => fuzzyTokenMatch(zh, token) || fuzzyTokenMatch(en, token));
+}
+
+function toTooltipItem(item: DisplayItem, objects: Map<string, ObjectDataEntry> | null): TooltipItem {
   return {
     name: item.name,
     nameEn: item.nameEn,
@@ -126,6 +164,8 @@ function toTooltipItem(item: DisplayItem): TooltipItem {
     stack: item.stack,
     quality: item.quality,
     ammo: item.ammo,
+    attachmentLines: item.attachmentLines,
+    ...buildTooltipExtras(item.source, objects),
   };
 }
 
@@ -168,6 +208,7 @@ export function ChestPanel({ saveId, whichFarm, houseUpgradeLevel = 0 }: ChestPa
   const [chests, setChests] = useState<ChestDto[] | null>(null);
   const [names, setNames] = useState<Record<string, string>>({});
   const [modItems, setModItems] = useState<Map<string, ModItemDto> | null>(null);
+  const [objects, setObjects] = useState<Map<string, ObjectDataEntry> | null>(null);
   const [buildings, setBuildings] = useState<FarmBuildingDto[]>([]);
   const [interiorMaps, setInteriorMaps] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
@@ -214,6 +255,12 @@ export function ChestPanel({ saveId, whichFarm, houseUpgradeLevel = 0 }: ChestPa
     void loadModItemsLower().then((map) => {
       if (!cancelled) {
         setModItems(map);
+      }
+    });
+
+    void loadObjectData().then((map) => {
+      if (!cancelled) {
+        setObjects(map);
       }
     });
 
@@ -285,11 +332,13 @@ export function ChestPanel({ saveId, whichFarm, houseUpgradeLevel = 0 }: ChestPa
           names,
           modItems,
         );
-        // 弹弓装载的弹药（原版在物品栏格子右下角显示弹药数量）
-        const attachment = item.attachments?.find((entry) => entry && (entry.name || entry.itemId));
-        let ammo: { name: string; stack: number } | null = null;
-        if (attachment && item.type === 'Slingshot') {
-          const ammoResolved = resolveItemDisplay(
+        // 可装配物品上的附件（弹弓弹药、鱼竿的鱼饵与浮漂等）
+        const attachmentLines: string[] = [];
+        for (const attachment of item.attachments ?? []) {
+          if (!attachment || !(attachment.name || attachment.itemId)) {
+            continue;
+          }
+          const attachmentResolved = resolveItemDisplay(
             {
               name: attachment.name,
               type: attachment.type,
@@ -302,7 +351,14 @@ export function ChestPanel({ saveId, whichFarm, houseUpgradeLevel = 0 }: ChestPa
             names,
             modItems,
           );
-          ammo = { name: ammoResolved.name, stack: attachment.stack };
+          const label = item.type === 'Slingshot' ? '弹药' : attachmentLabel(attachment.category);
+          attachmentLines.push(`${label}：${attachmentResolved.name} ×${attachment.stack}`);
+        }
+        // 弹弓装载的弹药（原版在物品栏格子右下角显示弹药数量）
+        let ammo: { name: string; stack: number } | null = null;
+        if (item.type === 'Slingshot' && attachmentLines.length > 0) {
+          const first = item.attachments?.find((entry) => entry && (entry.name || entry.itemId));
+          ammo = { name: first?.name ?? '', stack: first?.stack ?? 0 };
         }
         return {
           type: item.type,
@@ -319,6 +375,8 @@ export function ChestPanel({ saveId, whichFarm, houseUpgradeLevel = 0 }: ChestPa
           description: resolved.description,
           modItem: resolved.modItem,
           ammo,
+          attachmentLines,
+          source: item,
         };
       }),
       totalStack: chest.items.reduce((total, item) => total + item.stack, 0),
@@ -336,9 +394,7 @@ export function ChestPanel({ saveId, whichFarm, houseUpgradeLevel = 0 }: ChestPa
     return display
       .map((chest) => ({
         chest,
-        matched: chest.items.filter(
-          (item) => item.name.toLowerCase().includes(keyword) || item.nameEn.toLowerCase().includes(keyword),
-        ),
+        matched: chest.items.filter((item) => matchesKeyword(item.name, item.nameEn, keyword)),
       }))
       .filter((entry) => entry.matched.length > 0);
   }, [display, keyword]);
@@ -381,7 +437,7 @@ export function ChestPanel({ saveId, whichFarm, houseUpgradeLevel = 0 }: ChestPa
   };
 
   const handleHover = (item: DisplayItem, x: number, y: number): void => {
-    setTooltip({ item: toTooltipItem(item), x, y });
+    setTooltip({ item: toTooltipItem(item, objects), x, y });
   };
 
   const handleLeave = (): void => {
@@ -435,7 +491,7 @@ export function ChestPanel({ saveId, whichFarm, houseUpgradeLevel = 0 }: ChestPa
       ) : display.length === 0 ? (
         <p className="empty">这个存档里还没有放置任何箱子</p>
       ) : filtered.length === 0 ? (
-        <p className="empty">没有找到包含「{search.trim()}」的箱子</p>
+        <p className="empty">没有找到匹配「{search.trim()}」的箱子</p>
       ) : view === 'map' ? (
         <div className="map-locations">
           {groups.map((group) => (
@@ -560,10 +616,7 @@ export function ChestPanel({ saveId, whichFarm, houseUpgradeLevel = 0 }: ChestPa
                   <div className="chest-items-grid">
                     {modalSlots.map((item, index) => {
                       const highlight =
-                        item !== null &&
-                        keyword.length > 0 &&
-                        (item.name.toLowerCase().includes(keyword) ||
-                          item.nameEn.toLowerCase().includes(keyword));
+                        item !== null && keyword.length > 0 && matchesKeyword(item.name, item.nameEn, keyword);
                       return (
                         <ItemSlot
                           key={index}

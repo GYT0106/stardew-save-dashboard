@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { fetchInventory, type InventoryResponse, type ModItemDto } from '../api/client';
+import { fetchInventory, type InventoryItemDto, type InventoryResponse, type ModItemDto } from '../api/client';
 import { resolveItemDisplay } from '../lib/itemDisplay';
 import { loadItemNames } from '../lib/itemNames';
+import { attachmentLabel, buildTooltipExtras } from '../lib/itemTooltip';
 import { loadModItemsLower } from '../lib/modItems';
+import { loadObjectData, type ObjectDataEntry } from '../lib/objectData';
 import { ItemIcon } from './ItemIcon';
 import { ItemTooltip, type TooltipState } from './ItemTooltip';
 import { QualityStar } from './QualityStar';
@@ -27,6 +29,8 @@ interface DisplaySlot {
   description: string;
   modItem: ModItemDto | null;
   ammo: { name: string; stack: number } | null;
+  attachmentLines: string[];
+  source: InventoryItemDto;
 }
 
 export function PlayerInventory({ saveId }: PlayerInventoryProps) {
@@ -34,6 +38,7 @@ export function PlayerInventory({ saveId }: PlayerInventoryProps) {
   const [data, setData] = useState<InventoryResponse | null>(null);
   const [names, setNames] = useState<Record<string, string>>({});
   const [modItems, setModItems] = useState<Map<string, ModItemDto> | null>(null);
+  const [objects, setObjects] = useState<Map<string, ObjectDataEntry> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tooltip, setTooltip] = useState<TooltipState | null>(null);
 
@@ -59,6 +64,12 @@ export function PlayerInventory({ saveId }: PlayerInventoryProps) {
     void loadModItemsLower().then((map) => {
       if (!cancelled) {
         setModItems(map);
+      }
+    });
+
+    void loadObjectData().then((map) => {
+      if (!cancelled) {
+        setObjects(map);
       }
     });
 
@@ -117,11 +128,13 @@ export function PlayerInventory({ saveId }: PlayerInventoryProps) {
         names,
         modItems,
       );
-      // 弹弓装载的弹药（原版在物品栏格子右下角显示弹药数量）
-      const attachment = slot.attachments?.find((entry) => entry && (entry.name || entry.itemId));
-      let ammo: { name: string; stack: number } | null = null;
-      if (attachment && slot.type === 'Slingshot') {
-        const ammoResolved = resolveItemDisplay(
+      // 可装配物品上的附件（弹弓弹药、鱼竿的鱼饵与浮漂等）
+      const attachmentLines: string[] = [];
+      for (const attachment of slot.attachments ?? []) {
+        if (!attachment || !(attachment.name || attachment.itemId)) {
+          continue;
+        }
+        const attachmentResolved = resolveItemDisplay(
           {
             name: attachment.name,
             type: attachment.type,
@@ -134,7 +147,14 @@ export function PlayerInventory({ saveId }: PlayerInventoryProps) {
           names,
           modItems,
         );
-        ammo = { name: ammoResolved.name, stack: attachment.stack };
+        const label = slot.type === 'Slingshot' ? '弹药' : attachmentLabel(attachment.category);
+        attachmentLines.push(`${label}：${attachmentResolved.name} ×${attachment.stack}`);
+      }
+      // 弹弓装载的弹药（原版在物品栏格子右下角显示弹药数量）
+      let ammo: { name: string; stack: number } | null = null;
+      if (slot.type === 'Slingshot' && attachmentLines.length > 0) {
+        const first = slot.attachments?.find((entry) => entry && (entry.name || entry.itemId));
+        ammo = { name: first?.name ?? '', stack: first?.stack ?? 0 };
       }
       return {
         type: slot.type,
@@ -151,6 +171,8 @@ export function PlayerInventory({ saveId }: PlayerInventoryProps) {
         description: resolved.description,
         modItem: resolved.modItem,
         ammo,
+        attachmentLines,
+        source: slot,
       };
     });
   }, [data, names, modItems]);
@@ -166,6 +188,8 @@ export function PlayerInventory({ saveId }: PlayerInventoryProps) {
         stack: item.stack,
         quality: item.quality,
         ammo: item.ammo,
+        attachmentLines: item.attachmentLines,
+        ...buildTooltipExtras(item.source, objects),
       },
       x,
       y,
