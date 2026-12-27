@@ -20,6 +20,7 @@ import { useSaves } from './hooks/useSaves';
 import type { CollectionKey } from './lib/collections';
 import { loadFarmerAssets, type FarmerAssets } from './lib/farmer/assets';
 import { formatDate } from './lib/gameDate';
+import { t } from './lib/i18n';
 import { loadVillagers, type VillagerInfo } from './lib/npc';
 import { formatPlaytime } from './lib/save';
 import { initUiTextures } from './lib/uiTextures';
@@ -44,7 +45,7 @@ export default function App() {
   useEffect(() => {
     void initUiTextures().then((result) => {
       if (!result.ok) {
-        setUiTextureError(result.error ?? '未知错误');
+        setUiTextureError(result.error ?? t('未知错误', 'Unknown error'));
       }
     });
   }, []);
@@ -121,7 +122,11 @@ export default function App() {
 
   const handleSaved = (backup?: string): void => {
     setEditTarget(null);
-    setNotice(backup ? `修改已保存，原存档已自动备份到：${backup}` : '修改已保存');
+    setNotice(
+      backup
+        ? t(`修改已保存，原存档已自动备份到：${backup}`, `Changes saved. Original save backed up to: ${backup}`)
+        : t('修改已保存', 'Changes saved'),
+    );
     void refresh();
   };
 
@@ -142,17 +147,17 @@ export default function App() {
             type="button"
             className={`btn small edit-toggle${editMode ? ' active' : ''}`}
             onClick={toggleEditMode}
-            title={editMode ? '退出编辑模式' : '启用存档编辑'}
+            title={editMode ? t('退出编辑模式', 'Exit edit mode') : t('启用存档编辑', 'Enable save editing')}
           >
-            ✎ {editMode ? '退出编辑' : '编辑'}
+            ✎ {editMode ? t('退出编辑', 'Exit Edit') : t('编辑', 'Edit')}
           </button>
 
           <div className="topbar-title">
-            <h1>星露谷存档仪表盘-by天天</h1>
+            <h1>{t('星露谷存档仪表盘-by天天', 'Stardew Valley Save Dashboard by Tiantian')}</h1>
           </div>
 
           <button type="button" className="btn small" onClick={() => void refresh()}>
-            立即刷新
+            {t('立即刷新', 'Refresh Now')}
           </button>
 
           <SaveSwitcher
@@ -165,7 +170,10 @@ export default function App() {
 
         {editMode ? (
           <div className="edit-banner">
-            编辑模式已启用：点击带 ✎ 标记的地方进行修改，保存前请确保游戏已完全退出。
+            {t(
+              '编辑模式已启用：点击带 ✎ 标记的地方进行修改，保存前请确保游戏已完全退出。',
+              'Edit mode is on: click items marked with ✎ to edit. Make sure the game is fully closed before saving.',
+            )}
           </div>
         ) : null}
 
@@ -173,28 +181,50 @@ export default function App() {
           <div className="notice-box">
             <span>{notice}</span>
             <button type="button" className="btn small" onClick={() => setNotice(null)}>
-              知道了
+              {t('知道了', 'Got it')}
             </button>
           </div>
         ) : null}
 
-        {error ? <div className="error-box">读取存档失败：{error}</div> : null}
-        {assetError ? <div className="error-box">游戏素材加载失败：{assetError}</div> : null}
+        {error ? <div className="error-box">{t(`读取存档失败：${error}`, `Failed to load saves: ${error}`)}</div> : null}
+        {assetError ? (
+          <div className="error-box">{t(`游戏素材加载失败：${assetError}`, `Failed to load game assets: ${assetError}`)}</div>
+        ) : null}
         {uiTextureError ? (
-          <div className="error-box">界面贴图加载失败（已回退为纯 CSS 主题）：{uiTextureError}</div>
+          <div className="error-box">
+            {t(
+              `界面贴图加载失败（已回退为纯 CSS 主题）：${uiTextureError}`,
+              `Failed to load UI textures (falling back to plain CSS theme): ${uiTextureError}`,
+            )}
+          </div>
         ) : null}
         {assets && assets.missing.length > 0 ? (
-          <div className="error-box">部分游戏素材加载失败：{assets.missing.join('；')}</div>
+          <div className="error-box">
+            {t(
+              `部分游戏素材加载失败：${assets.missing.join('；')}`,
+              `Some game assets failed to load: ${assets.missing.join('; ')}`,
+            )}
+          </div>
         ) : null}
         {state && !state.game.hasAssets ? (
-          <div className="error-box">未找到星露谷安装目录，角色外观与日程功能不可用（存档信息仍可查看）。</div>
+          <div className="error-box">
+            {t(
+              '未找到星露谷安装目录，角色外观与日程功能不可用（存档信息仍可查看）。',
+              'Stardew Valley installation not found; character appearance and schedules are unavailable (save info is still available).',
+            )}
+          </div>
         ) : null}
 
-        {loading ? <div className="loading">正在读取存档…</div> : null}
+        {loading ? <div className="loading">{t('正在读取存档…', 'Loading saves…')}</div> : null}
 
         {!loading && entries.length === 0 && !error ? (
-          <Panel title="没有找到存档">
-            <p className="empty">未在存档目录中找到任何存档，请确认游戏已保存过进度。</p>
+          <Panel title={t('没有找到存档', 'No Saves Found')}>
+            <p className="empty">
+              {t(
+                '未在存档目录中找到任何存档，请确认游戏已保存过进度。',
+                'No saves were found in the save directory. Make sure the game has saved progress.',
+              )}
+            </p>
           </Panel>
         ) : null}
 
@@ -207,20 +237,21 @@ export default function App() {
                     {farmer.farmName} · {farmer.name}
                   </h2>
                   <span>
-                    {formatDate(farmer.date)} · 已游玩 {formatPlaytime(farmer.playtimeMs)}
+                    {formatDate(farmer.date)} ·{' '}
+                    {t(`已游玩 ${formatPlaytime(farmer.playtimeMs)}`, `Played ${formatPlaytime(farmer.playtimeMs)}`)}
                   </span>
                 </div>
                 {weather && (weather.today || weather.tomorrow) ? (
                   <div className="hero-weather">
                     <div className="weather-chip">
-                      <span className="weather-tag">今日天气</span>
+                      <span className="weather-tag">{t('今日天气', "Today's Weather")}</span>
                       <span className="weather-value">
                         <WeatherIcon kind={weather.today} />
                         <b>{weatherLabel(weather.today)}</b>
                       </span>
                     </div>
                     <div className="weather-chip">
-                      <span className="weather-tag">明日天气</span>
+                      <span className="weather-tag">{t('明日天气', "Tomorrow's Weather")}</span>
                       <span className="weather-value">
                         <WeatherIcon kind={weather.tomorrow} />
                         <b>{weatherLabel(weather.tomorrow)}</b>
@@ -233,14 +264,14 @@ export default function App() {
 
             <nav className="tabs">
               <button type="button" className={`tab${tab === 'home' ? ' active' : ''}`} onClick={() => setTab('home')}>
-                主页
+                {t('主页', 'Home')}
               </button>
               <button
                 type="button"
                 className={`tab${tab === 'stats' ? ' active' : ''}`}
                 onClick={() => setTab('stats')}
               >
-                档案统计
+                {t('档案统计', 'Stats')}
               </button>
             </nav>
 
@@ -249,18 +280,18 @@ export default function App() {
                 <div className="grid-home">
                   <div className="stack">
                     <Panel
-                      title="我的角色"
+                      title={t('我的角色', 'My Character')}
                       extra={
                         <span className="panel-extra-edit">
-                          {farmer.appearance.isMale ? '男性' : '女性'}
+                          {farmer.appearance.isMale ? t('男性', 'Male') : t('女性', 'Female')}
                           {editMode ? (
                             <button
                               type="button"
                               className="edit-mark-btn"
                               onClick={() => setEditTarget('appearance')}
-                              title="编辑角色形象与配饰"
+                              title={t('编辑角色形象与配饰', 'Edit character appearance and accessories')}
                             >
-                              ✎ 编辑
+                              ✎ {t('编辑', 'Edit')}
                             </button>
                           ) : null}
                         </span>
@@ -311,7 +342,12 @@ export default function App() {
         ) : null}
 
         {selected && !selected.farmer && selected.error ? (
-          <div className="error-box">存档「{selected.dto.folderName}」读取失败：{selected.error}</div>
+          <div className="error-box">
+            {t(
+              `存档「${selected.dto.folderName}」读取失败：${selected.error}`,
+              `Failed to read save "${selected.dto.folderName}": ${selected.error}`,
+            )}
+          </div>
         ) : null}
       </div>
 

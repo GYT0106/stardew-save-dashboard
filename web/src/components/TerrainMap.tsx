@@ -8,6 +8,7 @@ import {
 } from 'react';
 import type { FarmBuildingDto } from '../api/client';
 import { BASE_TILE, composeFarmMap, composeInteriorMap, type FarmTerrain } from '../lib/farmTerrain';
+import { t } from '../lib/i18n';
 import type { MapChest } from './LocationMap';
 
 interface TerrainMapProps {
@@ -290,7 +291,7 @@ export function TerrainMap({
     <div className={`terrain-map-wrap${compact ? ' compact' : ''}`}>
       {terrain === null && fallbackImage ? (
         <div className={`farm-map real${compact ? ' compact' : ''}`}>
-          <img src={fallbackImage} alt="农场地图" draggable={false} />
+          <img src={fallbackImage} alt={t('农场地图', 'Farm Map')} draggable={false} />
           {chests.map((chest) => (
             <button
               key={chest.key}
@@ -300,7 +301,10 @@ export function TerrainMap({
                 left: `${clampPercent(((chest.x + 0.5) / fallbackCols) * 100)}%`,
                 top: `${clampPercent(((chest.y + 0.5) / fallbackRows) * 100)}%`,
               }}
-              title={`${chest.kindLabel} #${chest.index} (${chest.x}, ${chest.y}) · ${chest.itemCount} 种物品`}
+              title={t(
+                `${chest.kindLabel} #${chest.index} (${chest.x}, ${chest.y}) · ${chest.itemCount} 种物品`,
+                `${chest.kindLabel} #${chest.index} (${chest.x}, ${chest.y}) · ${chest.itemCount} item types`,
+              )}
               onClick={() => onSelect(chest.key)}
             >
               {chest.index}
@@ -328,7 +332,7 @@ export function TerrainMap({
             fallbackImage ? (
               <img className="terrain-loading-img" src={fallbackImage} alt="" draggable={false} />
             ) : (
-              <span className="terrain-loading">正在加载地图…</span>
+              <span className="terrain-loading">{t('正在加载地图…', 'Loading map…')}</span>
             )
           ) : (
             <div
@@ -352,7 +356,10 @@ export function TerrainMap({
                     top: `${clampPercent(((chest.y - activeOriginY + 0.5) / activeRows) * 100)}%`,
                     transform: `translate(-50%, -50%) scale(${view ? 1 / view.scale : 1})`,
                   }}
-                  title={`${chest.kindLabel} #${chest.index} (${chest.x}, ${chest.y}) · ${chest.itemCount} 种物品`}
+                  title={t(
+                `${chest.kindLabel} #${chest.index} (${chest.x}, ${chest.y}) · ${chest.itemCount} 种物品`,
+                `${chest.kindLabel} #${chest.index} (${chest.x}, ${chest.y}) · ${chest.itemCount} item types`,
+              )}
                   onClick={() => handleSelect(chest.key)}
                 >
                   {chest.index}
@@ -364,14 +371,14 @@ export function TerrainMap({
           {terrain ? (
             <>
               <div className="terrain-controls">
-                <button type="button" className="terrain-ctrl" onClick={() => zoomBy(1.25)} title="放大">
+                <button type="button" className="terrain-ctrl" onClick={() => zoomBy(1.25)} title={t('放大', 'Zoom in')}>
                   ＋
                 </button>
-                <button type="button" className="terrain-ctrl" onClick={() => zoomBy(0.8)} title="缩小">
+                <button type="button" className="terrain-ctrl" onClick={() => zoomBy(0.8)} title={t('缩小', 'Zoom out')}>
                   －
                 </button>
-                <button type="button" className="terrain-ctrl wide" onClick={resetView} title="恢复默认视图">
-                  重置
+                <button type="button" className="terrain-ctrl wide" onClick={resetView} title={t('恢复默认视图', 'Reset view')}>
+                  {t('重置', 'Reset')}
                 </button>
               </div>
             </>

@@ -13,7 +13,8 @@
     <Grid>
         <wv2:WebView2 x:Name="Web" />
         <Border x:Name="LoadingOverlay" Background="#2A1B10">
-            <TextBlock Text="正在加载仪表盘…"
+            <TextBlock x:Name="LoadingText"
+                       Text="正在加载仪表盘…"
                        Foreground="#F6E3B4"
                        FontSize="18"
                        HorizontalAlignment="Center"

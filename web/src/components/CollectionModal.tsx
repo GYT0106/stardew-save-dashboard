@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { buildCollectionDetail, type CollectionDetail, type CollectionItem, type CollectionKey } from '../lib/collections';
 import { buildCollectionTooltip } from '../lib/collectionTooltip';
+import { t } from '../lib/i18n';
 import type { FarmerData } from '../lib/save';
 import { ItemTooltip, type TooltipState } from './ItemTooltip';
 
@@ -122,26 +123,28 @@ export function CollectionModal({ category, farmer, onClose }: CollectionModalPr
       <div className="modal collection-modal" onClick={(event) => event.stopPropagation()}>
         <div className="modal-head">
           <div>
-            <h3 className="modal-title">{detail?.title ?? '加载中…'}</h3>
+            <h3 className="modal-title">{detail?.title ?? t('加载中…', 'Loading…')}</h3>
             {detail ? <span className="modal-sub">{detail.subtitle}</span> : null}
           </div>
           <button type="button" className="btn small" onClick={onClose}>
-            关闭
+            {t('关闭', 'Close')}
           </button>
         </div>
 
-        {error ? <div className="error-box">读取收集数据失败：{error}</div> : null}
+        {error ? <div className="error-box">{t(`读取收集数据失败：${error}`, `Failed to load collection data: ${error}`)}</div> : null}
 
         {detail ? (
           <>
             <div className="collection-summary">
               {detail.hasCatalog ? (
                 <>
-                  <span className="badge">已获得 {detail.obtainedKnown} / {detail.totalKnown}</span>
-                  <span className="badge soon">还差 {missing}</span>
+                  <span className="badge">
+                    {t(`已获得 ${detail.obtainedKnown} / ${detail.totalKnown}`, `Obtained ${detail.obtainedKnown} / ${detail.totalKnown}`)}
+                  </span>
+                  <span className="badge soon">{t(`还差 ${missing}`, `${missing} missing`)}</span>
                 </>
               ) : (
-                <span className="badge">共 {detail.items.length} 项</span>
+                <span className="badge">{t(`共 ${detail.items.length} 项`, `${detail.items.length} items`)}</span>
               )}
 
               <div className="filter-tabs">
@@ -150,14 +153,14 @@ export function CollectionModal({ category, farmer, onClose }: CollectionModalPr
                   className={`btn small${filter === 'all' ? ' active' : ''}`}
                   onClick={() => setFilter('all')}
                 >
-                  全部
+                  {t('全部', 'All')}
                 </button>
                 <button
                   type="button"
                   className={`btn small${filter === 'got' ? ' active' : ''}`}
                   onClick={() => setFilter('got')}
                 >
-                  已获得
+                  {t('已获得', 'Obtained')}
                 </button>
                 {detail.hasCatalog ? (
                   <button
@@ -165,7 +168,7 @@ export function CollectionModal({ category, farmer, onClose }: CollectionModalPr
                     className={`btn small${filter === 'missing' ? ' active' : ''}`}
                     onClick={() => setFilter('missing')}
                   >
-                    未获得
+                    {t('未获得', 'Missing')}
                   </button>
                 ) : null}
               </div>
@@ -187,10 +190,10 @@ export function CollectionModal({ category, farmer, onClose }: CollectionModalPr
               ))}
             </div>
 
-            {visible.length === 0 ? <p className="empty">没有符合条件的条目</p> : null}
+            {visible.length === 0 ? <p className="empty">{t('没有符合条件的条目', 'No matching items')}</p> : null}
           </>
         ) : !error ? (
-          <p className="hint">正在读取收集数据…</p>
+          <p className="hint">{t('正在读取收集数据…', 'Loading collection data…')}</p>
         ) : null}
         <ItemTooltip tooltip={tooltip} />
       </div>

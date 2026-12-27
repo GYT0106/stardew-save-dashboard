@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import { loadTexture } from './xnb';
 
 let initialized = false;
@@ -42,7 +43,7 @@ export async function initUiTextures(): Promise<UiTextureResult> {
     return { ok: true };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    console.warn('界面贴图加载失败，回退到纯 CSS 主题', error);
+    console.warn(t('界面贴图加载失败，回退到纯 CSS 主题', 'Failed to load UI textures; falling back to plain CSS theme'), error);
     return { ok: false, error: message };
   }
 }

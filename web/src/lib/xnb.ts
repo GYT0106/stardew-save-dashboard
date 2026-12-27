@@ -3,6 +3,7 @@ import * as RD from 'xnb/dist/readers/xnb-readers.module.js';
 import * as SDV from 'xnb/dist/plugins/stardewvalley/index.module.js';
 import * as MAIN from 'xnb/dist/xnb.module.js';
 import { fetchAsset } from '../api/client';
+import { t } from './i18n';
 
 type AnyRecord = Record<string, unknown>;
 
@@ -203,7 +204,7 @@ async function decode(path: string): Promise<DecodedContent> {
             .map((line) => line.trim())
             .join(' ← ')
         : '';
-    throw new Error(`${message}${stack ? `（${stack}）` : ''}`);
+    throw new Error(`${message}${stack ? t(`（${stack}）`, ` (${stack})`) : ''}`);
   }
 }
 
@@ -219,7 +220,7 @@ export async function loadTexture(path: string): Promise<HTMLCanvasElement> {
   const promise = (async () => {
     const decoded = await decode(path);
     if (decoded.type !== 'Texture2D') {
-      throw new Error(`${path} 不是贴图资源`);
+      throw new Error(t(`${path} 不是贴图资源`, `${path} is not a texture asset`));
     }
 
     const bitmap = await createImageBitmap(decoded.content);
@@ -228,7 +229,7 @@ export async function loadTexture(path: string): Promise<HTMLCanvasElement> {
     canvas.height = bitmap.height;
     const ctx = canvas.getContext('2d');
     if (!ctx) {
-      throw new Error('无法创建画布上下文');
+      throw new Error(t('无法创建画布上下文', 'Unable to create canvas context'));
     }
     ctx.drawImage(bitmap, 0, 0);
     bitmap.close();
@@ -279,7 +280,7 @@ export async function loadTbin(path: string): Promise<ArrayBuffer> {
     if (typeof blob.arrayBuffer === 'function') {
       return blob.arrayBuffer();
     }
-    throw new Error(`${path} 不是地图资源`);
+    throw new Error(t(`${path} 不是地图资源`, `${path} is not a map asset`));
   })();
 
   tbinCache.set(path, promise);

@@ -1,21 +1,40 @@
 import { useEffect, useMemo, useState } from 'react';
 import { getOfficialProgress, type CollectionKey } from '../lib/collections';
+import { t } from '../lib/i18n';
 import type { VillagerInfo } from '../lib/npc';
 import { formatGold, formatPlaytime, heartsFromPoints, type FarmerData } from '../lib/save';
 import { loadXnbJson } from '../lib/xnb';
 import { Panel } from './Panel';
 import { Portrait } from './Portrait';
 
-const SKILL_LABELS: { key: keyof FarmerData['skills']; label: string }[] = [
-  { key: 'farming', label: '耕种' },
-  { key: 'mining', label: '采矿' },
-  { key: 'combat', label: '战斗' },
-  { key: 'foraging', label: '采集' },
-  { key: 'fishing', label: '钓鱼' },
-  { key: 'luck', label: '幸运' },
+const SKILL_LABELS: { key: keyof FarmerData['skills']; zh: string; en: string }[] = [
+  { key: 'farming', zh: '耕种', en: 'Farming' },
+  { key: 'mining', zh: '采矿', en: 'Mining' },
+  { key: 'combat', zh: '战斗', en: 'Combat' },
+  { key: 'foraging', zh: '采集', en: 'Foraging' },
+  { key: 'fishing', zh: '钓鱼', en: 'Fishing' },
+  { key: 'luck', zh: '幸运', en: 'Luck' },
 ];
 
-const HOUSE_LEVELS = ['初始小屋', '厨房', '育儿房', '地下室'];
+const HOUSE_LEVELS_ZH = ['初始小屋', '厨房', '育儿房', '地下室'];
+const HOUSE_LEVELS_EN = ['Starter Cabin', 'Kitchen', 'Nursery', 'Cellar'];
+
+function friendshipStatusLabel(status: string): string {
+  switch (status) {
+    case 'Friendly':
+      return t('友好', 'Friendly');
+    case 'Dating':
+      return t('恋爱', 'Dating');
+    case 'Engaged':
+      return t('订婚', 'Engaged');
+    case 'Married':
+      return t('已婚', 'Married');
+    case 'Divorced':
+      return t('离婚', 'Divorced');
+    default:
+      return status;
+  }
+}
 
 export function OverviewPanel({
   farmer,
@@ -28,23 +47,30 @@ export function OverviewPanel({
   onEditMoney?: () => void;
   onEditFavorite?: () => void;
 }) {
+  const houseLevel =
+    (t(HOUSE_LEVELS_ZH[farmer.houseUpgradeLevel] ?? '', HOUSE_LEVELS_EN[farmer.houseUpgradeLevel] ?? '') ||
+      t(`等级 ${farmer.houseUpgradeLevel}`, `Level ${farmer.houseUpgradeLevel}`));
+
   const stats: { label: string; value: string; edit?: 'money' | 'favorite'; onEdit?: () => void }[] = [
-    { label: '当前金币', value: formatGold(farmer.money), edit: 'money', onEdit: onEditMoney },
-    { label: '累计收入', value: formatGold(farmer.totalMoneyEarned) },
-    { label: '游戏时长', value: formatPlaytime(farmer.playtimeMs) },
-    { label: '农场名', value: farmer.farmName || '—' },
-    { label: '最爱', value: farmer.favoriteThing || '—', edit: 'favorite', onEdit: onEditFavorite },
-    { label: '配偶', value: farmer.spouse ?? '未婚' },
-    { label: '房屋等级', value: HOUSE_LEVELS[farmer.houseUpgradeLevel] ?? `等级 ${farmer.houseUpgradeLevel}` },
-    { label: '矿洞最深', value: `${farmer.deepestMineLevel} 层` },
-    { label: '齐钻', value: `${farmer.qiGems}` },
-    { label: '垃圾桶等级', value: `${farmer.trashCanLevel}` },
-    { label: '宠物', value: farmer.catPerson ? '猫' : '狗' },
-    { label: '马', value: farmer.horseName || '—' },
+    { label: t('当前金币', 'Current Gold'), value: formatGold(farmer.money), edit: 'money', onEdit: onEditMoney },
+    { label: t('累计收入', 'Total Earned'), value: formatGold(farmer.totalMoneyEarned) },
+    { label: t('游戏时长', 'Playtime'), value: formatPlaytime(farmer.playtimeMs) },
+    { label: t('农场名', 'Farm Name'), value: farmer.farmName || '—' },
+    { label: t('最爱', 'Favorite Thing'), value: farmer.favoriteThing || '—', edit: 'favorite', onEdit: onEditFavorite },
+    { label: t('配偶', 'Spouse'), value: farmer.spouse ?? t('未婚', 'Single') },
+    { label: t('房屋等级', 'House Level'), value: houseLevel },
+    { label: t('矿洞最深', 'Deepest Mine'), value: t(`${farmer.deepestMineLevel} 层`, `Floor ${farmer.deepestMineLevel}`) },
+    { label: t('齐钻', 'Qi Gems'), value: `${farmer.qiGems}` },
+    { label: t('垃圾桶等级', 'Trash Can Level'), value: `${farmer.trashCanLevel}` },
+    { label: t('宠物', 'Pet'), value: farmer.catPerson ? t('猫', 'Cat') : t('狗', 'Dog') },
+    { label: t('马', 'Horse'), value: farmer.horseName || '—' },
   ];
 
   return (
-    <Panel title="农场概览" extra={`游戏版本 ${farmer.gameVersion || '未知'}`}>
+    <Panel
+      title={t('农场概览', 'Farm Overview')}
+      extra={t(`游戏版本 ${farmer.gameVersion || '未知'}`, `Game Version ${farmer.gameVersion || 'Unknown'}`)}
+    >
       <div className="stat-grid">
         {stats.map((stat) => {
           const editable = editMode && stat.edit && stat.onEdit;
@@ -55,7 +81,7 @@ export function OverviewPanel({
                 type="button"
                 className="stat stat-editable"
                 onClick={stat.onEdit}
-                title={`编辑${stat.label}`}
+                title={t(`编辑${stat.label}`, `Edit ${stat.label}`)}
               >
                 <div className="stat-label">
                   {stat.label}
@@ -77,7 +103,7 @@ export function OverviewPanel({
       <div className="skill-row">
         {SKILL_LABELS.map((skill) => (
           <div key={skill.key} className="skill">
-            <span>{skill.label}</span>
+            <span>{t(skill.zh, skill.en)}</span>
             <b>{farmer.skills[skill.key]}</b>
           </div>
         ))}
@@ -93,19 +119,23 @@ export function QuestsPanel({ farmer }: { farmer: FarmerData }) {
   );
 
   return (
-    <Panel title="任务日志" extra={`${quests.length} 个未完成`}>
+    <Panel title={t('任务日志', 'Quest Log')} extra={t(`${quests.length} 个未完成`, `${quests.length} active`)}>
       {quests.length === 0 ? (
-        <p className="empty">当前没有进行中的任务</p>
+        <p className="empty">{t('当前没有进行中的任务', 'No active quests')}</p>
       ) : (
         <ul className="list scroll">
           {quests.map((quest, index) => (
             <li key={`${quest.title}-${index}`} className="list-item">
               <div className="list-item-main">
-                <span className="list-item-title">{quest.title || '未命名任务'}</span>
+                <span className="list-item-title">{quest.title || t('未命名任务', 'Untitled Quest')}</span>
                 <span className="list-item-sub">{quest.objective || quest.description}</span>
               </div>
               <span className="badge">
-                {quest.daily ? '每日' : quest.daysLeft > 0 ? `剩 ${quest.daysLeft} 天` : '长期'}
+                {quest.daily
+                  ? t('每日', 'Daily')
+                  : quest.daysLeft > 0
+                    ? t(`剩 ${quest.daysLeft} 天`, `${quest.daysLeft} days left`)
+                    : t('长期', 'Long-term')}
               </span>
               {quest.moneyReward > 0 ? <span className="badge">{quest.moneyReward} g</span> : null}
             </li>
@@ -134,7 +164,7 @@ export function FriendsPanel({ farmer, villagers }: { farmer: FarmerData; villag
   }, [farmer.friendships, villagers]);
 
   return (
-    <Panel title="村民好感" extra={`${rows.length} 位村民`}>
+    <Panel title={t('村民好感', 'Villager Friendships')} extra={t(`${rows.length} 位村民`, `${rows.length} villagers`)}>
       <ul className="list scroll">
         {rows.map((row) => (
           <li key={row.name} className="list-item">
@@ -147,12 +177,12 @@ export function FriendsPanel({ farmer, villagers }: { farmer: FarmerData; villag
                   {'♡'.repeat(Math.max(0, 10 - row.hearts))}
                 </span>
                 {' · '}
-                {row.points} 点
-                {row.talkedToToday ? ' · 今天已交谈' : ''}
-                {row.giftsThisWeek > 0 ? ` · 本周送礼 ${row.giftsThisWeek}` : ''}
+                {t(`${row.points} 点`, `${row.points} pts`)}
+                {row.talkedToToday ? t(' · 今天已交谈', ' · Talked today') : ''}
+                {row.giftsThisWeek > 0 ? t(` · 本周送礼 ${row.giftsThisWeek}`, ` · Gifts this week: ${row.giftsThisWeek}`) : ''}
               </span>
             </div>
-            <span className="badge">{row.status}</span>
+            <span className="badge">{friendshipStatusLabel(row.status)}</span>
           </li>
         ))}
       </ul>
@@ -192,43 +222,58 @@ export function CollectionPanel({
     };
   }, [farmer]);
 
+  const count = (obtained: number, total: number, zhUnit: string, enUnit: string): string =>
+    t(`${obtained} / ${total} ${zhUnit}`, `${obtained} / ${total} ${enUnit}`);
+
   const rows: { label: string; value: string; key: CollectionKey }[] = [
-    { label: '钓到的鱼', value: `${progress.fish.obtained} / ${progress.fish.total} 种`, key: 'fish' },
-    { label: '出货作物', value: `${progress.shipped.obtained} / ${progress.shipped.total} 种`, key: 'shipped' },
-    { label: '发现矿物', value: `${progress.minerals.obtained} / ${progress.minerals.total} 种`, key: 'minerals' },
-    { label: '出土文物', value: `${progress.artifacts.obtained} / ${progress.artifacts.total} 种`, key: 'artifacts' },
+    { label: t('钓到的鱼', 'Fish Caught'), value: count(progress.fish.obtained, progress.fish.total, '种', 'species'), key: 'fish' },
+    { label: t('出货作物', 'Items Shipped'), value: count(progress.shipped.obtained, progress.shipped.total, '种', 'items'), key: 'shipped' },
+    { label: t('发现矿物', 'Minerals Found'), value: count(progress.minerals.obtained, progress.minerals.total, '种', 'minerals'), key: 'minerals' },
+    { label: t('出土文物', 'Artifacts Found'), value: count(progress.artifacts.obtained, progress.artifacts.total, '种', 'artifacts'), key: 'artifacts' },
     {
-      label: '烹饪食谱',
-      value: `${progress.cookingRecipes.obtained} / ${progress.cookingRecipes.total} 个`,
+      label: t('烹饪食谱', 'Cooking Recipes'),
+      value: count(progress.cookingRecipes.obtained, progress.cookingRecipes.total, '个', 'recipes'),
       key: 'cookingRecipes',
     },
     {
-      label: '制作配方',
-      value: `${progress.craftingRecipes.obtained} / ${progress.craftingRecipes.total} 个`,
+      label: t('制作配方', 'Crafting Recipes'),
+      value: count(progress.craftingRecipes.obtained, progress.craftingRecipes.total, '个', 'recipes'),
       key: 'craftingRecipes',
     },
     {
-      label: '成就',
+      label: t('成就', 'Achievements'),
       value: `${progress.achievements.obtained} / ${progress.achievements.total}`,
       key: 'achievements',
     },
     {
-      label: '秘密笔记',
-      value: `${progress.secretNotes.obtained} / ${progress.secretNotes.total} 张`,
+      label: t('秘密笔记', 'Secret Notes'),
+      value: count(progress.secretNotes.obtained, progress.secretNotes.total, '张', 'notes'),
       key: 'secretNotes',
     },
-    { label: '经历事件', value: `${farmer.eventsSeen.length} 个`, key: 'events' },
-    { label: '收到信件', value: `${officialMailCount ?? farmer.mailReceived.length} 封`, key: 'mail' },
     {
-      label: '职业',
-      value: `${progress.professions.obtained} / ${progress.professions.total} 个`,
+      label: t('经历事件', 'Events Seen'),
+      value: t(`${farmer.eventsSeen.length} 个`, `${farmer.eventsSeen.length}`),
+      key: 'events',
+    },
+    {
+      label: t('收到信件', 'Mail Received'),
+      value: t(`${officialMailCount ?? farmer.mailReceived.length} 封`, `${officialMailCount ?? farmer.mailReceived.length}`),
+      key: 'mail',
+    },
+    {
+      label: t('职业', 'Professions'),
+      value: count(progress.professions.obtained, progress.professions.total, '个', 'chosen'),
       key: 'professions',
     },
-    { label: '背包容量', value: `${farmer.maxItems} 格`, key: 'backpack' },
+    {
+      label: t('背包容量', 'Backpack'),
+      value: t(`${farmer.maxItems} 格`, `${farmer.maxItems} slots`),
+      key: 'backpack',
+    },
   ];
 
   return (
-    <Panel title="收集与进度" extra="点击任意一项查看详情">
+    <Panel title={t('收集与进度', 'Collection & Progress')} extra={t('点击任意一项查看详情', 'Click any item for details')}>
       <div className="stat-grid">
         {rows.map((row) => (
           <button
@@ -236,7 +281,7 @@ export function CollectionPanel({
             type="button"
             className="stat stat-button"
             onClick={() => onOpen(row.key)}
-            title={`查看${row.label}详情`}
+            title={t(`查看${row.label}详情`, `View ${row.label} details`)}
           >
             <div className="stat-label">
               {row.label}

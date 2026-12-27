@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { modAssetUrl, type InventoryItemDto, type ModItemDto } from '../api/client';
 import { findItemSprite, loadItemSprites, type SpriteKind, type SpriteTables } from '../lib/itemSprites';
+import { t } from '../lib/i18n';
 import { loadTexture } from '../lib/xnb';
 
 const modImageCache = new Map<string, Promise<HTMLImageElement>>();
@@ -11,7 +12,7 @@ export function loadModImage(path: string): Promise<HTMLImageElement> {
     promise = new Promise<HTMLImageElement>((resolve, reject) => {
       const img = new Image();
       img.onload = () => resolve(img);
-      img.onerror = () => reject(new Error(`模组贴图加载失败：${path}`));
+      img.onerror = () => reject(new Error(t(`模组贴图加载失败：${path}`, `Failed to load mod sprite: ${path}`)));
       img.src = modAssetUrl(path);
     });
     promise.catch(() => modImageCache.delete(path));

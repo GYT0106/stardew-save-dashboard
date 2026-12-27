@@ -1,5 +1,6 @@
 import { loadXnbJson } from './xnb';
 import type { Season, Weekday } from './gameDate';
+import { langFile, t } from './i18n';
 
 export interface ScheduleEntry {
   time: number;
@@ -52,6 +53,29 @@ function findKey(raw: Record<string, string>, key: string): string | null {
 
 export async function loadScheduleRaw(npcName: string): Promise<Record<string, string>> {
   return loadXnbJson<Record<string, string>>(`Characters/schedules/${npcName}.xnb`);
+}
+
+// 日程里的对话以 Strings\schedules\<村民>:<键> 的形式引用本地化文本
+const scheduleStringCache = new Map<string, Promise<Record<string, string>>>();
+
+export function loadScheduleStrings(npcName: string): Promise<Record<string, string>> {
+  const cached = scheduleStringCache.get(npcName);
+  if (cached) {
+    return cached;
+  }
+  const promise = loadXnbJson<Record<string, string>>(langFile(`Strings/schedules/${npcName}.xnb`)).catch(
+    () => ({}) as Record<string, string>,
+  );
+  scheduleStringCache.set(npcName, promise);
+  return promise;
+}
+
+export function resolveScheduleMessage(message: string, strings: Record<string, string>): string {
+  const match = /^Strings[\\/]schedules[\\/][^:]+:(.+)$/i.exec(message.trim());
+  if (match) {
+    return strings[match[1]] ?? message;
+  }
+  return message;
 }
 
 export function resolveScheduleKey(
@@ -388,7 +412,7 @@ export function resolveSchedule(raw: Record<string, string>, context: ScheduleCo
           tried: [...primary.tried, ...fallback.tried],
           entries: parsed.entries,
           start: parsed.start,
-          note: '该村民当天没有已婚日程，以下为未婚日程',
+          note: t('该村民当天没有已婚日程，以下为未婚日程', 'This villager has no married schedule today; showing the unmarried schedule below'),
         };
       }
     }

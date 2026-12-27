@@ -13,6 +13,8 @@ public partial class MainWindow : Window
     {
         _server = server;
         InitializeComponent();
+        Title = UiText.AppTitle;
+        LoadingText.Text = UiText.T("正在加载仪表盘…", "Loading dashboard…");
         Loaded += OnLoaded;
         Closed += (_, _) => _server.Dispose();
     }
@@ -43,8 +45,8 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             MessageBox.Show(
-                $"WebView2 初始化失败：{ex.Message}",
-                "星露谷存档仪表盘",
+                UiText.T($"WebView2 初始化失败：{ex.Message}", $"Failed to initialize WebView2: {ex.Message}"),
+                UiText.AppName,
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
         }

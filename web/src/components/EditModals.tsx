@@ -8,10 +8,15 @@ import {
   renderFarmer,
 } from '../lib/farmer/render';
 import type { FarmerData } from '../lib/save';
+import { t } from '../lib/i18n';
 import type { Rgba } from '../lib/xml';
 
-export const EDIT_WARNING_TEXT =
-  '在编辑存档信息前，确保游戏已经完全退出，避免损坏存档！编辑有风险，请备份重要存档再编辑！';
+export function editWarningText(): string {
+  return t(
+    '在编辑存档信息前，确保游戏已经完全退出，避免损坏存档！编辑有风险，请备份重要存档再编辑！',
+    'Make sure the game is completely closed before editing save data to avoid corrupting the save! Editing carries risk—please back up important saves before editing!',
+  );
+}
 
 function toHex(color: Rgba): string {
   return `#${[color.r, color.g, color.b].map((value) => value.toString(16).padStart(2, '0')).join('')}`;
@@ -56,7 +61,7 @@ function ModalShell({ title, subtitle, onClose, children }: ModalShellProps) {
             {subtitle ? <span className="modal-sub">{subtitle}</span> : null}
           </div>
           <button type="button" className="btn small" onClick={onClose}>
-            关闭
+            {t('关闭', 'Close')}
           </button>
         </div>
         {children}
@@ -67,14 +72,18 @@ function ModalShell({ title, subtitle, onClose, children }: ModalShellProps) {
 
 export function EditWarningModal({ onConfirm, onCancel }: { onConfirm: () => void; onCancel: () => void }) {
   return (
-    <ModalShell title="启用存档编辑" subtitle="请先阅读以下警告" onClose={onCancel}>
-      <div className="warning-box">{EDIT_WARNING_TEXT}</div>
+    <ModalShell
+      title={t('启用存档编辑', 'Enable Save Editing')}
+      subtitle={t('请先阅读以下警告', 'Please read the following warning first')}
+      onClose={onCancel}
+    >
+      <div className="warning-box">{editWarningText()}</div>
       <div className="modal-actions">
         <button type="button" className="btn" onClick={onCancel}>
-          取消
+          {t('取消', 'Cancel')}
         </button>
         <button type="button" className="btn danger" onClick={onConfirm}>
-          我已知晓，启用编辑
+          {t('我已知晓，启用编辑', 'I Understand, Enable Editing')}
         </button>
       </div>
     </ModalShell>
@@ -96,7 +105,7 @@ export function MoneyEditModal({ saveId, current, onClose, onSaved }: MoneyEditM
   const submit = async (): Promise<void> => {
     const parsed = Number(value);
     if (!Number.isFinite(parsed) || parsed < 0 || !Number.isInteger(parsed)) {
-      setError('请输入 0 到 999,999,999 之间的整数');
+      setError(t('请输入 0 到 999,999,999 之间的整数', 'Enter an integer between 0 and 999,999,999'));
       return;
     }
 
@@ -106,16 +115,20 @@ export function MoneyEditModal({ saveId, current, onClose, onSaved }: MoneyEditM
     setSaving(false);
 
     if (!result.ok) {
-      setError(result.error ?? '保存失败');
+      setError(result.error ?? t('保存失败', 'Save failed'));
       return;
     }
     onSaved(result.backup);
   };
 
   return (
-    <ModalShell title="编辑金币数" subtitle="修改后写入存档，游戏内显示的金币会同步变化" onClose={onClose}>
+    <ModalShell
+      title={t('编辑金币数', 'Edit Gold')}
+      subtitle={t('修改后写入存档，游戏内显示的金币会同步变化', 'Writes to the save; the gold shown in-game will update accordingly')}
+      onClose={onClose}
+    >
       <label className="form-row">
-        <span>金币数</span>
+        <span>{t('金币数', 'Gold')}</span>
         <input
           className="input"
           type="number"
@@ -128,10 +141,10 @@ export function MoneyEditModal({ saveId, current, onClose, onSaved }: MoneyEditM
       {error ? <div className="error-box">{error}</div> : null}
       <div className="modal-actions">
         <button type="button" className="btn" onClick={onClose}>
-          取消
+          {t('取消', 'Cancel')}
         </button>
         <button type="button" className="btn danger" disabled={saving} onClick={() => void submit()}>
-          {saving ? '保存中…' : '保存修改'}
+          {saving ? t('保存中…', 'Saving…') : t('保存修改', 'Save Changes')}
         </button>
       </div>
     </ModalShell>
@@ -153,7 +166,7 @@ export function FavoriteEditModal({ saveId, current, onClose, onSaved }: Favorit
   const submit = async (): Promise<void> => {
     const trimmed = value.trim();
     if (trimmed.length === 0) {
-      setError('「最爱」不能为空');
+      setError(t('「最爱」不能为空', '"Favorite Thing" cannot be empty'));
       return;
     }
 
@@ -163,16 +176,20 @@ export function FavoriteEditModal({ saveId, current, onClose, onSaved }: Favorit
     setSaving(false);
 
     if (!result.ok) {
-      setError(result.error ?? '保存失败');
+      setError(result.error ?? t('保存失败', 'Save failed'));
       return;
     }
     onSaved(result.backup);
   };
 
   return (
-    <ModalShell title="编辑最爱" subtitle="对应创建角色时填写的「最爱的物品」" onClose={onClose}>
+    <ModalShell
+      title={t('编辑最爱', 'Edit Favorite Thing')}
+      subtitle={t('对应创建角色时填写的「最爱的物品」', 'The "favorite thing" entered when creating the character')}
+      onClose={onClose}
+    >
       <label className="form-row">
-        <span>最爱</span>
+        <span>{t('最爱', 'Favorite Thing')}</span>
         <input
           className="input"
           type="text"
@@ -184,10 +201,10 @@ export function FavoriteEditModal({ saveId, current, onClose, onSaved }: Favorit
       {error ? <div className="error-box">{error}</div> : null}
       <div className="modal-actions">
         <button type="button" className="btn" onClick={onClose}>
-          取消
+          {t('取消', 'Cancel')}
         </button>
         <button type="button" className="btn danger" disabled={saving} onClick={() => void submit()}>
-          {saving ? '保存中…' : '保存修改'}
+          {saving ? t('保存中…', 'Saving…') : t('保存修改', 'Save Changes')}
         </button>
       </div>
     </ModalShell>
@@ -250,7 +267,7 @@ export function AppearanceEditModal({ saveId, farmer, assets, onClose, onSaved }
     const shoesNum = Number(shoes);
 
     if (![hairNum, skinNum, accessoryNum, facialNum, shoesNum].every(Number.isInteger)) {
-      setError('外观编号必须是整数');
+      setError(t('外观编号必须是整数', 'Appearance IDs must be integers'));
       return;
     }
 
@@ -270,7 +287,7 @@ export function AppearanceEditModal({ saveId, farmer, assets, onClose, onSaved }
     setSaving(false);
 
     if (!result.ok) {
-      setError(result.error ?? '保存失败');
+      setError(result.error ?? t('保存失败', 'Save failed'));
       return;
     }
     onSaved(result.backup);
@@ -278,34 +295,37 @@ export function AppearanceEditModal({ saveId, farmer, assets, onClose, onSaved }
 
   return (
     <ModalShell
-      title="编辑角色形象与配饰"
-      subtitle="修改发型、肤色、配饰、性别与配色；服装仍可在游戏内更换"
+      title={t('编辑角色形象与配饰', 'Edit Character Appearance & Accessories')}
+      subtitle={t(
+        '修改发型、肤色、配饰、性别与配色；服装仍可在游戏内更换',
+        'Edit hairstyle, skin tone, accessories, gender and colors; clothes can still be changed in-game',
+      )}
       onClose={onClose}
     >
       <div className="appearance-editor">
         <div className="appearance-preview">
           <canvas ref={canvasRef} width={FARMER_CANVAS_WIDTH} height={FARMER_CANVAS_HEIGHT} className="farmer-canvas" />
-          <span className="hint">实时预览</span>
+          <span className="hint">{t('实时预览', 'Live Preview')}</span>
         </div>
 
         <div className="appearance-fields">
           <label className="form-row">
-            <span>性别</span>
+            <span>{t('性别', 'Gender')}</span>
             <select className="select" value={gender} onChange={(event) => setGender(event.target.value as 'Male' | 'Female')}>
-              <option value="Male">男性</option>
-              <option value="Female">女性</option>
+              <option value="Male">{t('男性', 'Male')}</option>
+              <option value="Female">{t('女性', 'Female')}</option>
             </select>
           </label>
           <label className="form-row">
-            <span>发型编号（0–200）</span>
+            <span>{t('发型编号（0–200）', 'Hairstyle ID (0–200)')}</span>
             <input className="input" type="number" min={0} max={200} value={hair} onChange={(e) => setHair(e.target.value)} />
           </label>
           <label className="form-row">
-            <span>肤色编号（0–23）</span>
+            <span>{t('肤色编号（0–23）', 'Skin Tone ID (0–23)')}</span>
             <input className="input" type="number" min={0} max={23} value={skin} onChange={(e) => setSkin(e.target.value)} />
           </label>
           <label className="form-row">
-            <span>配饰编号（-1 为无）</span>
+            <span>{t('配饰编号（-1 为无）', 'Accessory ID (-1 for none)')}</span>
             <input
               className="input"
               type="number"
@@ -316,7 +336,7 @@ export function AppearanceEditModal({ saveId, farmer, assets, onClose, onSaved }
             />
           </label>
           <label className="form-row">
-            <span>胡须编号（-1 为无）</span>
+            <span>{t('胡须编号（-1 为无）', 'Facial Hair ID (-1 for none)')}</span>
             <input
               className="input"
               type="number"
@@ -327,33 +347,40 @@ export function AppearanceEditModal({ saveId, farmer, assets, onClose, onSaved }
             />
           </label>
           <label className="form-row">
-            <span>鞋子配色编号（0–20）</span>
+            <span>{t('鞋子配色编号（0–20）', 'Shoe Color ID (0–20)')}</span>
             <input className="input" type="number" min={0} max={20} value={shoes} onChange={(e) => setShoes(e.target.value)} />
           </label>
           <label className="form-row">
-            <span>发色</span>
+            <span>{t('发色', 'Hair Color')}</span>
             <input className="color-input" type="color" value={hairColor} onChange={(e) => setHairColor(e.target.value)} />
           </label>
           <label className="form-row">
-            <span>裤色</span>
+            <span>{t('裤色', 'Pants Color')}</span>
             <input className="color-input" type="color" value={pantsColor} onChange={(e) => setPantsColor(e.target.value)} />
           </label>
           <label className="form-row">
-            <span>瞳色</span>
+            <span>{t('瞳色', 'Eye Color')}</span>
             <input className="color-input" type="color" value={eyeColor} onChange={(e) => setEyeColor(e.target.value)} />
           </label>
         </div>
       </div>
 
-      {!assets ? <p className="hint">游戏素材尚未加载完成，无法实时预览，但仍可保存修改。</p> : null}
+      {!assets ? (
+        <p className="hint">
+          {t(
+            '游戏素材尚未加载完成，无法实时预览，但仍可保存修改。',
+            'Game assets are not loaded yet, so live preview is unavailable, but changes can still be saved.',
+          )}
+        </p>
+      ) : null}
       {error ? <div className="error-box">{error}</div> : null}
 
       <div className="modal-actions">
         <button type="button" className="btn" onClick={onClose}>
-          取消
+          {t('取消', 'Cancel')}
         </button>
         <button type="button" className="btn danger" disabled={saving} onClick={() => void submit()}>
-          {saving ? '保存中…' : '保存修改'}
+          {saving ? t('保存中…', 'Saving…') : t('保存修改', 'Save Changes')}
         </button>
       </div>
     </ModalShell>

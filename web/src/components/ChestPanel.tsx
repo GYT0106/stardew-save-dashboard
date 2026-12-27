@@ -9,6 +9,7 @@ import {
   type ModItemDto,
 } from '../api/client';
 import { farmMapFor } from '../lib/farmMaps';
+import { t } from '../lib/i18n';
 import { resolveItemDisplay } from '../lib/itemDisplay';
 import { loadItemNames } from '../lib/itemNames';
 import { attachmentLabel, buildTooltipExtras } from '../lib/itemTooltip';
@@ -76,44 +77,44 @@ function chestKindLabel(chest: ChestDto, modItem: ModItemDto | null): string {
 
   const special = chest.specialChestType ?? 'None';
   if (special === 'BigChest') {
-    return '大箱子';
+    return t('大箱子', 'Big Chest');
   }
   if (special === 'JunimoChest') {
-    return '祝尼魔箱';
+    return t('祝尼魔箱', 'Junimo Chest');
   }
   if (special === 'MiniShippingBin') {
-    return '迷你出货箱';
+    return t('迷你出货箱', 'Mini Shipping Bin');
   }
   if (special === 'AutoLoader') {
-    return '自动装载箱';
+    return t('自动装载箱', 'Auto-Loader');
   }
   if (special === 'Enricher') {
-    return '施肥箱';
+    return t('施肥箱', 'Enricher');
   }
 
   if (chest.itemId === 'BigChest') {
-    return '大箱子';
+    return t('大箱子', 'Big Chest');
   }
   if (chest.itemId === 'BigStoneChest') {
-    return '石制大箱子';
+    return t('石制大箱子', 'Big Stone Chest');
   }
   if (chest.itemId === '256' || chest.name === 'JunimoChest') {
-    return '祝尼魔箱';
+    return t('祝尼魔箱', 'Junimo Chest');
   }
   if (chest.itemId === '248' || chest.name === 'MiniShippingBin') {
-    return '迷你出货箱';
+    return t('迷你出货箱', 'Mini Shipping Bin');
   }
   if (chest.itemId === '232' || chest.name === 'StoneChest') {
-    return '石箱';
+    return t('石箱', 'Stone Chest');
   }
-  if (chest.name === '冰箱') {
-    return '冰箱';
+  if (chest.name === '冰箱' || chest.name === 'Fridge') {
+    return t('冰箱', 'Fridge');
   }
   if (chest.itemId === '216' || chest.name === 'Mini-Fridge') {
-    return '迷你冰箱';
+    return t('迷你冰箱', 'Mini-Fridge');
   }
   if (chest.itemId === '130' || chest.name === 'Chest') {
-    return '箱子';
+    return t('箱子', 'Chest');
   }
   return chest.name || chest.kind;
 }
@@ -351,8 +352,13 @@ export function ChestPanel({ saveId, whichFarm, houseUpgradeLevel = 0 }: ChestPa
             names,
             modItems,
           );
-          const label = item.type === 'Slingshot' ? '弹药' : attachmentLabel(attachment.category);
-          attachmentLines.push(`${label}：${attachmentResolved.name} ×${attachment.stack}`);
+          const label = item.type === 'Slingshot' ? t('弹药', 'Ammo') : attachmentLabel(attachment.category);
+          attachmentLines.push(
+            t(
+              `${label}：${attachmentResolved.name} ×${attachment.stack}`,
+              `${label}: ${attachmentResolved.name} ×${attachment.stack}`,
+            ),
+          );
         }
         // 弹弓装载的弹药（原版在物品栏格子右下角显示弹药数量）
         let ammo: { name: string; stack: number } | null = null;
@@ -452,14 +458,20 @@ export function ChestPanel({ saveId, whichFarm, houseUpgradeLevel = 0 }: ChestPa
   }
 
   return (
-    <Panel title="箱子与物品" extra={chests ? `存档中共有 ${chests.length} 个箱子` : '读取中…'}>
+    <Panel
+      title={t('箱子与物品', 'Chests & Items')}
+      extra={chests ? t(`存档中共有 ${chests.length} 个箱子`, `${chests.length} chests in this save`) : t('读取中…', 'Loading…')}
+    >
       <div className="chest-toolbar">
         <input
           className="input chest-search"
           type="search"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          placeholder="搜索物品在哪个箱子里，例如：石头、上古种子…"
+          placeholder={t(
+            '搜索物品在哪个箱子里，例如：石头、上古种子…',
+            'Search for items in chests, e.g. Stone, Ancient Seed…',
+          )}
         />
         <div className="view-toggle">
           <button
@@ -467,38 +479,45 @@ export function ChestPanel({ saveId, whichFarm, houseUpgradeLevel = 0 }: ChestPa
             className={`btn small${view === 'map' ? ' active' : ''}`}
             onClick={() => setView('map')}
           >
-            地图视图
+            {t('地图视图', 'Map View')}
           </button>
           <button
             type="button"
             className={`btn small${view === 'list' ? ' active' : ''}`}
             onClick={() => setView('list')}
           >
-            列表视图
+            {t('列表视图', 'List View')}
           </button>
         </div>
         {keyword ? (
-          <span className="hint">找到 {filtered.length} 个相关箱子</span>
+          <span className="hint">{t(`找到 ${filtered.length} 个相关箱子`, `Found ${filtered.length} matching chests`)}</span>
         ) : (
-          <span className="hint">点击地图上的箱子标记或箱子卡片查看内部物品与位置</span>
+          <span className="hint">
+            {t(
+              '点击地图上的箱子标记或箱子卡片查看内部物品与位置',
+              'Click a chest marker on the map or a chest card to view its contents and location',
+            )}
+          </span>
         )}
       </div>
 
       {error ? <div className="error-box">{error}</div> : null}
 
       {chests === null ? (
-        <p className="hint">正在读取箱子数据…</p>
+        <p className="hint">{t('正在读取箱子数据…', 'Loading chest data…')}</p>
       ) : display.length === 0 ? (
-        <p className="empty">这个存档里还没有放置任何箱子</p>
+        <p className="empty">{t('这个存档里还没有放置任何箱子', 'No chests placed in this save yet')}</p>
       ) : filtered.length === 0 ? (
-        <p className="empty">没有找到匹配「{search.trim()}」的箱子</p>
+        <p className="empty">
+          {t(`没有找到匹配「${search.trim()}」的箱子`, `No chests match "${search.trim()}"`)}
+        </p>
       ) : view === 'map' ? (
         <div className="map-locations">
           {groups.map((group) => (
             <div key={group.key} className="map-card">
               <div className="map-card-head">
                 <span className="map-card-title">{group.label}</span>
-                <span className="badge">{group.entries.length} 个箱子</span>
+                <span className="badge">{t(`${group.entries.length} 个箱子`, `${group.entries.length} chests`)}</span>
               </div>
               <LocationMap
                 location={group.location}
@@ -535,10 +554,10 @@ export function ChestPanel({ saveId, whichFarm, houseUpgradeLevel = 0 }: ChestPa
                       {chest.locationLabel} · ({chest.tileX}, {chest.tileY})
                     </span>
                   </div>
-                  <span className="badge">{chest.items.length} 种</span>
+                  <span className="badge">{t(`${chest.items.length} 种`, `${chest.items.length} types`)}</span>
                 </div>
                 {preview.length === 0 ? (
-                  <div className="chest-card-preview">空箱子</div>
+                  <div className="chest-card-preview">{t('空箱子', 'Empty chest')}</div>
                 ) : (
                   <div className="chest-card-icons">
                     {preview.slice(0, 8).map((item, index) => (
@@ -579,8 +598,10 @@ export function ChestPanel({ saveId, whichFarm, houseUpgradeLevel = 0 }: ChestPa
                       {selected.kindLabel} · {selected.locationLabel}
                     </h3>
                     <span className="modal-sub">
-                      位置：{locationLabel(selected.location || '')} ({selected.tileX}, {selected.tileY}) · 共{' '}
-                      {selected.items.length} 种物品 / {selected.totalStack} 个
+                      {t(
+                        `位置：${locationLabel(selected.location || '')} (${selected.tileX}, ${selected.tileY}) · 共 ${selected.items.length} 种物品 / ${selected.totalStack} 个`,
+                        `Location: ${locationLabel(selected.location || '')} (${selected.tileX}, ${selected.tileY}) · ${selected.items.length} item types / ${selected.totalStack} items`,
+                      )}
                     </span>
                     </div>
                   </div>
@@ -588,8 +609,8 @@ export function ChestPanel({ saveId, whichFarm, houseUpgradeLevel = 0 }: ChestPa
                     type="button"
                     className="modal-close-x"
                     onClick={() => setSelectedKey(null)}
-                    aria-label="关闭箱子"
-                    title="关闭"
+                    aria-label={t('关闭箱子', 'Close chest')}
+                    title={t('关闭', 'Close')}
                   >
                     ×
                   </button>
@@ -611,7 +632,7 @@ export function ChestPanel({ saveId, whichFarm, houseUpgradeLevel = 0 }: ChestPa
                 </div>
 
                 {selected.items.length === 0 ? (
-                  <p className="empty">这个箱子是空的</p>
+                  <p className="empty">{t('这个箱子是空的', 'This chest is empty')}</p>
                 ) : (
                   <div className="chest-items-grid">
                     {modalSlots.map((item, index) => {

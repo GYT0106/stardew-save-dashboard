@@ -1,4 +1,5 @@
 // 解析 xTile 的 tBIN10 二进制地图（与 xTile.Format.TbinFormat 一致的读取顺序）
+import { t } from './i18n';
 
 export interface TbinSize {
   w: number;
@@ -45,7 +46,7 @@ export function parseTbin(buffer: ArrayBuffer): TbinMap {
 
   const signature = String.fromCharCode(...bytes.subarray(0, 6));
   if (signature !== 'tBIN10') {
-    throw new Error(`不是有效的 tBIN10 地图（${signature}）`);
+    throw new Error(t(`不是有效的 tBIN10 地图（${signature}）`, `Not a valid tBIN10 map (${signature})`));
   }
   p = 6;
 
@@ -82,7 +83,7 @@ export function parseTbin(buffer: ArrayBuffer): TbinMap {
       } else if (type === 3) {
         readString();
       } else {
-        throw new Error(`未知的属性类型 ${type}`);
+        throw new Error(t(`未知的属性类型 ${type}`, `Unknown property type ${type}`));
       }
     }
   };
@@ -150,14 +151,14 @@ export function parseTbin(buffer: ArrayBuffer): TbinMap {
               frames.push({ sheet: frameSheet, tileIndex: readStatic().tileIndex });
               remaining--;
             } else {
-              throw new Error(`动画帧标记错误：${ch}`);
+              throw new Error(t(`动画帧标记错误：${ch}`, `Invalid animation frame marker: ${ch}`));
             }
           }
           skipProperties();
           tiles[y * layerSize.w + x] = { kind: 'animated', sheet: currentSheet, frames };
           x++;
         } else {
-          throw new Error(`地图块标记错误：${tag}`);
+          throw new Error(t(`地图块标记错误：${tag}`, `Invalid map tile marker: ${tag}`));
         }
       }
       y++;

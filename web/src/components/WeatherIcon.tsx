@@ -1,4 +1,5 @@
-// 存档里的天气值（1.6：Sun / Rain / Storm / Snow / Wind / GreenRain）转换为中文与图标
+// 存档里的天气值（1.6：Sun / Rain / Storm / Snow / Wind / GreenRain）转换为显示名称与图标
+import { t } from '../lib/i18n';
 
 export type WeatherKind = 'sun' | 'rain' | 'storm' | 'snow' | 'wind' | 'greenrain' | 'festival' | 'unknown';
 
@@ -34,21 +35,21 @@ export function normalizeWeather(raw: string): WeatherKind {
 export function weatherLabel(raw: string): string {
   switch (normalizeWeather(raw)) {
     case 'sun':
-      return '晴天';
+      return t('晴天', 'Sunny');
     case 'rain':
-      return '雨天';
+      return t('雨天', 'Rainy');
     case 'storm':
-      return '雷雨';
+      return t('雷雨', 'Storm');
     case 'snow':
-      return '雪天';
+      return t('雪天', 'Snowy');
     case 'wind':
-      return '大风';
+      return t('大风', 'Windy');
     case 'greenrain':
-      return '苔雨';
+      return t('苔雨', 'Green Rain');
     case 'festival':
-      return '节日';
+      return t('节日', 'Festival');
     default:
-      return raw || '未知';
+      return raw || t('未知', 'Unknown');
   }
 }
 

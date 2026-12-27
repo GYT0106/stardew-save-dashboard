@@ -16,6 +16,7 @@ import {
   type Rgba,
 } from './xml';
 import { normalizeSeason, type GameDate } from './gameDate';
+import { t } from './i18n';
 
 type Node = Record<string, unknown> | string | number | boolean | null | undefined;
 
@@ -333,9 +334,9 @@ export function formatPlaytime(ms: number): string {
   const hours = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
   if (hours <= 0) {
-    return `${minutes} 分钟`;
+    return t(`${minutes} 分钟`, `${minutes}m`);
   }
-  return `${hours} 小时 ${minutes} 分`;
+  return t(`${hours} 小时 ${minutes} 分`, `${hours}h ${minutes}m`);
 }
 
 export function formatGold(value: number): string {

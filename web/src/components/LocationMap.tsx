@@ -1,5 +1,6 @@
 import type { FarmBuildingDto } from '../api/client';
 import type { FarmMapInfo } from '../lib/farmMaps';
+import { t } from '../lib/i18n';
 import { TerrainMap } from './TerrainMap';
 
 const EMPTY_BUILDINGS: FarmBuildingDto[] = [];
@@ -59,7 +60,7 @@ function GridMap({
       <svg
         viewBox={`0 0 ${cols * cell} ${rows * cell}`}
         role="img"
-        aria-label={`${locationLabelText}坐标网格地图`}
+        aria-label={t(`${locationLabelText}坐标网格地图`, `${locationLabelText} coordinate grid map`)}
       >
         <rect x="0" y="0" width={cols * cell} height={rows * cell} fill="#f3e2b8" stroke="#5c3a1a" strokeWidth="4" />
         {gridLines.map((x) => (
@@ -91,7 +92,12 @@ function GridMap({
             transform={`translate(${chest.x * cell + cell / 2}, ${chest.y * cell + cell / 2})`}
             onClick={() => onSelect(chest.key)}
           >
-            <title>{`${chest.kindLabel} #${chest.index} (${chest.x}, ${chest.y}) · ${chest.itemCount} 种物品`}</title>
+            <title>
+              {t(
+                `${chest.kindLabel} #${chest.index} (${chest.x}, ${chest.y}) · ${chest.itemCount} 种物品`,
+                `${chest.kindLabel} #${chest.index} (${chest.x}, ${chest.y}) · ${chest.itemCount} item types`,
+              )}
+            </title>
             <circle r="11" fill={selectedKey === chest.key ? '#4f8f3c' : '#8a5524'} stroke="#3b2210" strokeWidth="3" />
             <text
               y="4"

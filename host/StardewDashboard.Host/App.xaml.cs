@@ -16,8 +16,10 @@ public partial class App : Application
         if (_server is null)
         {
             MessageBox.Show(
-                "无法启动本地服务（端口被占用或无权限）。",
-                "星露谷存档仪表盘",
+                UiText.T(
+                    "无法启动本地服务（端口被占用或无权限）。",
+                    "Unable to start the local server (port in use or permission denied)."),
+                UiText.AppName,
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
             Shutdown(1);

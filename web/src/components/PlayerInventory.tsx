@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { fetchInventory, type InventoryItemDto, type InventoryResponse, type ModItemDto } from '../api/client';
 import { resolveItemDisplay } from '../lib/itemDisplay';
+import { t } from '../lib/i18n';
 import { loadItemNames } from '../lib/itemNames';
 import { attachmentLabel, buildTooltipExtras } from '../lib/itemTooltip';
 import { loadModItemsLower } from '../lib/modItems';
@@ -147,8 +148,13 @@ export function PlayerInventory({ saveId }: PlayerInventoryProps) {
           names,
           modItems,
         );
-        const label = slot.type === 'Slingshot' ? '弹药' : attachmentLabel(attachment.category);
-        attachmentLines.push(`${label}：${attachmentResolved.name} ×${attachment.stack}`);
+        const label = slot.type === 'Slingshot' ? t('弹药', 'Ammo') : attachmentLabel(attachment.category);
+        attachmentLines.push(
+          t(
+            `${label}：${attachmentResolved.name} ×${attachment.stack}`,
+            `${label}: ${attachmentResolved.name} ×${attachment.stack}`,
+          ),
+        );
       }
       // 弹弓装载的弹药（原版在物品栏格子右下角显示弹药数量）
       let ammo: { name: string; stack: number } | null = null;
@@ -206,7 +212,7 @@ export function PlayerInventory({ saveId }: PlayerInventoryProps) {
           setOpen(true);
         }}
       >
-        查看玩家物品栏
+        {t('查看玩家物品栏', 'View Player Inventory')}
       </button>
 
       {open
@@ -216,29 +222,34 @@ export function PlayerInventory({ saveId }: PlayerInventoryProps) {
                 className="modal inventory-modal"
                 role="dialog"
                 aria-modal="true"
-                aria-label="玩家物品栏"
+                aria-label={t('玩家物品栏', 'Player Inventory')}
                 onClick={(event) => event.stopPropagation()}
               >
                 <div className="modal-head">
                   <div>
-                    <h3 className="modal-title">玩家物品栏</h3>
+                    <h3 className="modal-title">{t('玩家物品栏', 'Player Inventory')}</h3>
                     <span className="modal-sub">
-                      {data ? `${filled} / ${slots.length} 格已使用 · 按游戏内顺序排列` : '读取中…'}
+                      {data
+                        ? t(
+                            `${filled} / ${slots.length} 格已使用 · 按游戏内顺序排列`,
+                            `${filled} / ${slots.length} slots used · In-game order`,
+                          )
+                        : t('读取中…', 'Loading…')}
                     </span>
                   </div>
                   <button
                     type="button"
                     className="modal-close-x"
                     onClick={() => setOpen(false)}
-                    aria-label="关闭物品栏"
-                    title="关闭（Esc）"
+                    aria-label={t('关闭物品栏', 'Close inventory')}
+                    title={t('关闭（Esc）', 'Close (Esc)')}
                   >
                     ×
                   </button>
                 </div>
 
                 {error ? <div className="error-box">{error}</div> : null}
-                {!data && !error ? <p className="hint">正在读取物品栏…</p> : null}
+                {!data && !error ? <p className="hint">{t('正在读取物品栏…', 'Loading inventory…')}</p> : null}
                 {data ? (
                   <div className="inventory-grid">
                     {slots.map((slot, index) => (

@@ -213,6 +213,10 @@ public sealed class HttpServer : IDisposable
                 await WriteJsonAsync(response, new { ok = true, revision = _saves.Revision }).ConfigureAwait(false);
                 return false;
 
+            case "language":
+                await WriteJsonAsync(response, new { language = DetectLanguage() }).ConfigureAwait(false);
+                return false;
+
             case "save":
                 return await HandleSaveAsync(segments, request, response).ConfigureAwait(false);
 
@@ -245,6 +249,9 @@ public sealed class HttpServer : IDisposable
                 return false;
         }
     }
+
+    // 界面语言跟随系统：中文系统显示中文，英文（或其他）系统显示英文
+    private static string DetectLanguage() => UiText.DetectLanguage();
 
     private StateDto BuildState()
     {
@@ -445,7 +452,7 @@ public sealed class HttpServer : IDisposable
         }
         catch (Exception ex)
         {
-            await WriteErrorAsync(response, 500, $"读取箱子数据失败：{ex.Message}").ConfigureAwait(false);
+            await WriteErrorAsync(response, 500, UiText.T($"读取箱子数据失败：{ex.Message}", $"Failed to read chest data: {ex.Message}")).ConfigureAwait(false);
         }
     }
 
@@ -466,7 +473,7 @@ public sealed class HttpServer : IDisposable
         }
         catch (Exception ex)
         {
-            await WriteErrorAsync(response, 500, $"读取物品栏失败：{ex.Message}").ConfigureAwait(false);
+            await WriteErrorAsync(response, 500, UiText.T($"读取物品栏失败：{ex.Message}", $"Failed to read inventory: {ex.Message}")).ConfigureAwait(false);
         }
     }
 
@@ -486,7 +493,7 @@ public sealed class HttpServer : IDisposable
         }
         catch (Exception ex)
         {
-            await WriteErrorAsync(response, 500, $"读取天气失败：{ex.Message}").ConfigureAwait(false);
+            await WriteErrorAsync(response, 500, UiText.T($"读取天气失败：{ex.Message}", $"Failed to read weather: {ex.Message}")).ConfigureAwait(false);
         }
     }
 
@@ -517,7 +524,7 @@ public sealed class HttpServer : IDisposable
         }
         catch (Exception ex)
         {
-            await WriteErrorAsync(response, 500, $"读取农场建筑失败：{ex.Message}").ConfigureAwait(false);
+            await WriteErrorAsync(response, 500, UiText.T($"读取农场建筑失败：{ex.Message}", $"Failed to read farm buildings: {ex.Message}")).ConfigureAwait(false);
         }
     }
 
@@ -525,14 +532,14 @@ public sealed class HttpServer : IDisposable
     {
         if (!string.Equals(request.HttpMethod, "POST", StringComparison.OrdinalIgnoreCase))
         {
-            await WriteErrorAsync(response, 405, "仅支持 POST").ConfigureAwait(false);
+            await WriteErrorAsync(response, 405, UiText.T("仅支持 POST", "POST only")).ConfigureAwait(false);
             return;
         }
 
         var entry = _saves.Find(id);
         if (entry?.MainFile is null || !File.Exists(entry.MainFile))
         {
-            await WriteErrorAsync(response, 404, "找不到存档文件").ConfigureAwait(false);
+            await WriteErrorAsync(response, 404, UiText.T("找不到存档文件", "Save file not found")).ConfigureAwait(false);
             return;
         }
 
@@ -545,13 +552,13 @@ public sealed class HttpServer : IDisposable
         }
         catch (Exception ex)
         {
-            await WriteErrorAsync(response, 400, $"请求格式错误：{ex.Message}").ConfigureAwait(false);
+            await WriteErrorAsync(response, 400, UiText.T($"请求格式错误：{ex.Message}", $"Invalid request format: {ex.Message}")).ConfigureAwait(false);
             return;
         }
 
         if (payload is null)
         {
-            await WriteErrorAsync(response, 400, "请求内容为空").ConfigureAwait(false);
+            await WriteErrorAsync(response, 400, UiText.T("请求内容为空", "Request body is empty")).ConfigureAwait(false);
             return;
         }
 
@@ -618,7 +625,7 @@ public sealed class HttpServer : IDisposable
         }
         catch (Exception ex)
         {
-            await WriteErrorAsync(response, 500, $"读取模组物品失败：{ex.Message}").ConfigureAwait(false);
+            await WriteErrorAsync(response, 500, UiText.T($"读取模组物品失败：{ex.Message}", $"Failed to read mod items: {ex.Message}")).ConfigureAwait(false);
         }
     }
 

@@ -48,35 +48,41 @@ public static class SaveEditor
     {
         if (request.Money is < 0 or > 999_999_999)
         {
-            throw new ArgumentException("金币数必须在 0 到 999,999,999 之间");
+            throw new ArgumentException(UiText.T(
+                "金币数必须在 0 到 999,999,999 之间",
+                "Gold must be between 0 and 999,999,999"));
         }
 
         if (request.FavoriteThing is not null && request.FavoriteThing.Length > 60)
         {
-            throw new ArgumentException("「最爱」不能超过 60 个字符");
+            throw new ArgumentException(UiText.T(
+                "「最爱」不能超过 60 个字符",
+                "\"Favorite Thing\" cannot exceed 60 characters"));
         }
 
         if (request.Gender is not null && request.Gender != "Male" && request.Gender != "Female")
         {
-            throw new ArgumentException("性别只能是 Male 或 Female");
+            throw new ArgumentException(UiText.T("性别只能是 Male 或 Female", "Gender must be Male or Female"));
         }
 
-        CheckRange(request.Hair, 0, 200, "发型编号");
-        CheckRange(request.Skin, 0, 23, "肤色编号");
-        CheckRange(request.Shoes, 0, 20, "鞋子编号");
-        CheckRange(request.Accessory, -1, 40, "配饰编号");
-        CheckRange(request.FacialHair, -1, 20, "胡须编号");
+        CheckRange(request.Hair, 0, 200, UiText.T("发型编号", "Hairstyle ID"));
+        CheckRange(request.Skin, 0, 23, UiText.T("肤色编号", "Skin Tone ID"));
+        CheckRange(request.Shoes, 0, 20, UiText.T("鞋子编号", "Shoe Color ID"));
+        CheckRange(request.Accessory, -1, 40, UiText.T("配饰编号", "Accessory ID"));
+        CheckRange(request.FacialHair, -1, 20, UiText.T("胡须编号", "Facial Hair ID"));
 
-        CheckColor(request.HairColor, "发色");
-        CheckColor(request.PantsColor, "裤色");
-        CheckColor(request.EyeColor, "瞳色");
+        CheckColor(request.HairColor, UiText.T("发色", "Hair Color"));
+        CheckColor(request.PantsColor, UiText.T("裤色", "Pants Color"));
+        CheckColor(request.EyeColor, UiText.T("瞳色", "Eye Color"));
     }
 
     private static void CheckRange(int? value, int min, int max, string label)
     {
         if (value is not null && (value < min || value > max))
         {
-            throw new ArgumentException($"{label}必须在 {min} 到 {max} 之间");
+            throw new ArgumentException(UiText.T(
+                $"{label}必须在 {min} 到 {max} 之间",
+                $"{label} must be between {min} and {max}"));
         }
     }
 
@@ -88,7 +94,9 @@ public static class SaveEditor
         }
         if (color.R is < 0 or > 255 || color.G is < 0 or > 255 || color.B is < 0 or > 255)
         {
-            throw new ArgumentException($"{label}的 RGB 值必须在 0 到 255 之间");
+            throw new ArgumentException(UiText.T(
+                $"{label}的 RGB 值必须在 0 到 255 之间",
+                $"RGB values of {label} must be between 0 and 255"));
         }
     }
 
@@ -119,14 +127,14 @@ public static class SaveEditor
         }
         catch (Exception ex)
         {
-            throw new InvalidOperationException($"读取存档失败：{ex.Message}", ex);
+            throw new InvalidOperationException(UiText.T($"读取存档失败：{ex.Message}", $"Failed to read save: {ex.Message}"), ex);
         }
 
-        var root = doc.Root ?? throw new InvalidOperationException("存档格式无效");
+        var root = doc.Root ?? throw new InvalidOperationException(UiText.T("存档格式无效", "Invalid save format"));
         var player = root.Name.LocalName == "SaveGame" ? root.Element("player") : root;
         if (player is null)
         {
-            throw new InvalidOperationException("存档中找不到玩家数据");
+            throw new InvalidOperationException(UiText.T("存档中找不到玩家数据", "Player data not found in save"));
         }
 
         if (request.Money is not null)
@@ -219,7 +227,7 @@ public static class SaveEditor
                 // 忽略清理失败
             }
 
-            throw new InvalidOperationException($"写入存档失败，请确认游戏已完全退出：{ex.Message}", ex);
+            throw new InvalidOperationException(UiText.T($"写入存档失败，请确认游戏已完全退出：{ex.Message}", $"Failed to write save; make sure the game is fully closed: {ex.Message}"), ex);
         }
     }
 

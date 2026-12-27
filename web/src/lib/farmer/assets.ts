@@ -1,3 +1,4 @@
+import { langFile } from '../i18n';
 import { loadTexture, loadXnbJson } from '../xnb';
 
 export interface HairMeta {
@@ -175,7 +176,7 @@ async function loadAll(): Promise<FarmerAssets> {
     try {
       return await loadTexture(path);
     } catch (error) {
-      missing.push(`${path}：${error instanceof Error ? error.message : String(error)}`);
+      missing.push(`${path}: ${error instanceof Error ? error.message : String(error)}`);
       return null;
     }
   }
@@ -184,7 +185,7 @@ async function loadAll(): Promise<FarmerAssets> {
     try {
       return await loadXnbJson<T>(path);
     } catch (error) {
-      missing.push(`${path}：${error instanceof Error ? error.message : String(error)}`);
+      missing.push(`${path}: ${error instanceof Error ? error.message : String(error)}`);
       return fallback;
     }
   }
@@ -225,10 +226,10 @@ async function loadAll(): Promise<FarmerAssets> {
     json<Record<string, string>>('Data/HairData.xnb', {}),
     json<Record<string, RawShirtData>>('Data/Shirts.xnb', {}),
     json<Record<string, RawShirtData>>('Data/Pants.xnb', {}),
-    json<Record<string, string>>('Strings/Shirts.zh-CN.xnb', {}),
-    json<Record<string, string>>('Strings/Pants.zh-CN.xnb', {}),
-    json<Record<string, unknown>>('Data/hats.zh-CN.xnb', {}),
-    json<Record<string, unknown>>('Data/Boots.zh-CN.xnb', {}),
+    json<Record<string, string>>(langFile('Strings/Shirts.xnb'), {}),
+    json<Record<string, string>>(langFile('Strings/Pants.xnb'), {}),
+    json<Record<string, unknown>>(langFile('Data/hats.xnb'), {}),
+    json<Record<string, unknown>>(langFile('Data/Boots.xnb'), {}),
   ]);
 
   return {

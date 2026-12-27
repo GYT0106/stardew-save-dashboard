@@ -7,8 +7,10 @@ import craftingRaw from 'stardew-valley-data/data/crafting.json';
 import eventsRaw from 'stardew-valley-data/data/events.json';
 import secretNotesRaw from 'stardew-valley-data/data/secret-notes.json';
 import professionsRaw from 'stardew-valley-data/data/professions.json';
+import eventZhRaw from './eventZh.json';
 import type { TooltipItem } from '../components/ItemTooltip';
 import type { CollectionItem, CollectionKey } from './collections';
+import { isEnglish, langFile, t } from './i18n';
 import { cursorIcon, getCategoryInfo, type TooltipStatLine } from './itemTooltip';
 import { loadItemNames, translateItemDescription, translateItemName } from './itemNames';
 import { loadObjectData, type ObjectDataEntry } from './objectData';
@@ -93,109 +95,367 @@ const craftingList = craftingRaw as CraftingEntry[];
 const eventList = eventsRaw as EventEntry[];
 const secretNoteList = secretNotesRaw as SecretNoteEntry[];
 const professionList = professionsRaw as ProfessionEntry[];
+const eventZh = eventZhRaw as Record<string, string>;
 
-const SEASON_ZH: Record<string, string> = {
-  spring: '春季',
-  summer: '夏季',
-  fall: '秋季',
-  winter: '冬季',
+const SEASON_LABELS: Record<string, { zh: string; en: string }> = {
+  spring: { zh: '春季', en: 'Spring' },
+  summer: { zh: '夏季', en: 'Summer' },
+  fall: { zh: '秋季', en: 'Fall' },
+  winter: { zh: '冬季', en: 'Winter' },
 };
 
-const WEATHER_ZH: Record<string, string> = {
-  sunny: '晴天',
-  rain: '雨天',
-  both: '任意天气',
-  any: '任意天气',
-  wind: '大风',
-  storm: '雷雨',
-  snow: '雪天',
-  'green rain': '苔雨',
+const WEATHER_LABELS: Record<string, { zh: string; en: string }> = {
+  sunny: { zh: '晴天', en: 'Sunny' },
+  rain: { zh: '雨天', en: 'Rain' },
+  both: { zh: '任意天气', en: 'Any weather' },
+  any: { zh: '任意天气', en: 'Any weather' },
+  wind: { zh: '大风', en: 'Windy' },
+  storm: { zh: '雷雨', en: 'Storm' },
+  snow: { zh: '雪天', en: 'Snow' },
+  'green rain': { zh: '苔雨', en: 'Green Rain' },
 };
 
-const SKILL_ZH: Record<string, string> = {
-  Farming: '耕种',
-  Fishing: '钓鱼',
-  Mining: '采矿',
-  Foraging: '采集',
-  Combat: '战斗',
+const SKILL_LABELS: Record<string, { zh: string; en: string }> = {
+  Farming: { zh: '耕种', en: 'Farming' },
+  Fishing: { zh: '钓鱼', en: 'Fishing' },
+  Mining: { zh: '采矿', en: 'Mining' },
+  Foraging: { zh: '采集', en: 'Foraging' },
+  Combat: { zh: '战斗', en: 'Combat' },
 };
 
-// 常见地点词的英文 -> 中文（用于 wiki 数据中的地点说明）
-const LOCATION_TERMS: Array<[string, string]> = [
+// 矿物 / 古物 / 鱼类在 wiki 数据中的英文地点词 -> 中文
+const LOCATION_TERMS_ZH: Array<[string, string]> = [
+  ['Hill-top / Four Corners farm', '山顶农场 / 四角农场'],
+  ['Crates and barrels in Mines/Skull Cavern/Volcano Dungeon', '矿井/骷髅洞穴/火山地牢中的板条箱和木桶'],
+  ['Coal Nodes (Quarry, Quarry Mine, Volcano Dungeon)', '煤矿节点（采石场、采石场矿井、火山地牢）'],
+  ['Dust Sprites (50% drop, Floors 41-79)', '灰尘精灵（50% 掉落，41-79 层）'],
+  ['Magma Sprite, Magma Sparker, Magma Duggy, False Magma Cap drops', '岩浆精灵、岩浆火花怪、岩浆掘地虫、假岩浆菇掉落'],
+  ['Ghost, Frost Bat, Dust Sprite, Blue Slime drop (0.5%)', '幽灵、冰霜蝙蝠、灰尘精灵、蓝色史莱姆掉落（0.5%）'],
+  ['Shadow Brute, Shadow Shaman, Spider drop (0.3%)', '暗影狂徒、暗影萨满、蜘蛛掉落（0.3%）'],
+  ['Bug, Cave Fly, Grub drop (0.5%)', '臭虫、洞穴苍蝇、蛆掉落（0.5%）'],
+  ['Tilling in Mines/Skull Cavern (any floor)', '在矿井/骷髅洞穴耕地（任意层）'],
+  ['Tilling in Mines/Skull Cavern', '在矿井/骷髅洞穴耕地'],
+  ['Breaking rocks in The Mines', '在矿井砸石头'],
+  ['Prehistoric floors in Skull Cavern', '骷髅洞穴的史前层'],
+  ['Skull Cavern (Desert Festival only)', '骷髅洞穴（仅限沙漠节）'],
+  ['Skull Cavern (crates and barrels)', '骷髅洞穴（板条箱和木桶）'],
+  ['Skull Cavern treasure rooms', '骷髅洞穴宝箱房'],
+  ['Stingray Fish Pond (population 7+)', '刺鳐鱼塘（数量 7 条以上）'],
+  ['Volcano Dungeon (Cinder Shard Nodes)', '火山地牢（煤渣碎片节点）'],
+  ['Charcoal Kiln (10 Wood → 1 Coal)', '木炭窑（10 木材 → 1 煤炭）'],
+  ['Recycling Machine (Trash or Driftwood)', '回收机（垃圾或浮木）'],
+  ['Desert Trader (3 Omni Geodes)', '沙漠商人（3 个万象晶球）'],
+  ['Mystic Stone (Mines Floor 100+)', '神秘石（矿井 100 层以上）'],
+  ['Ginger Island (dropped by enemies)', '姜岛（敌人掉落）'],
+  ['Ginger Island (Pirate Cove)', '姜岛（海盗湾）'],
+  ['Ginger Island (freshwater)', '姜岛（淡水）'],
+  ['Ginger Island (foraged)', '姜岛（采集）'],
+  ['Ginger Island West (beach)', '姜岛西部（海滩）'],
+  ['Ginger Island Dig Site', '姜岛挖掘场'],
+  ['Bone Nodes on Ginger Island', '姜岛上的骨头节点'],
+  ['Ocean (crab pot)', '海洋（蟹笼）'],
+  ['Freshwater (crab pot)', '淡水（蟹笼）'],
+  ['Forest (Arrowhead Island)', '森林（箭头岛）'],
+  ['Forest (waterfalls)', '森林（瀑布）'],
+  ['Night Market submarine', '夜市潜艇'],
   ['Saltwater locations', '所有海水水域'],
   ['Freshwater locations', '所有淡水水域'],
-  ['Ginger Island', '姜岛'],
-  ['Island North', '姜岛北部'],
-  ['Island South', '姜岛南部'],
-  ['Island West', '姜岛西部'],
-  ['Island East', '姜岛东部'],
-  ['Pirate Cove', '海盗湾'],
-  ['Volcano Caldera', '火山口'],
-  ['Volcano Mines', '火山矿井'],
-  ['Skull Cavern', '骷髅洞穴'],
-  ['The Mines', '矿井'],
-  ['Secret Woods', '秘密森林'],
-  ['Mountain Lake', '山间湖泊'],
-  ['Forest Pond', '森林池塘'],
-  ['Forest River', '森林河流'],
-  ['Town River', '小镇河流'],
-  ['Cindersap Forest', '煤矿森林'],
-  ['Mutant Bug Lair', '变异虫穴'],
-  ['Witch\'s Swamp', '女巫沼泽'],
-  ['Garbage Can', '垃圾桶'],
+  ['Various dig spots (very rare)', '各种挖掘点（非常稀有）'],
+  ['Various outdoor areas', '各种户外区域'],
+  ['Several monsters (0.5% each)', '多种怪物（各 0.5%）'],
+  ['Skeleton and Lava Lurk drops', '骷髅和熔岩潜伏怪掉落'],
+  ['Fishing Treasure Chests', '钓鱼宝箱'],
+  ['Fishing Treasure Chest', '钓鱼宝箱'],
+  ['Dangerous Skull Cavern', '危险骷髅洞穴'],
+  ['Dangerous Mines', '危险矿井'],
+  ['Artifact Spots', '古物挖掘点'],
+  ['Special Rewards', '特殊奖励'],
+  ['Various Events', '各种事件'],
+  ['Monster Drops', '怪物掉落'],
+  ['Monster drops', '怪物掉落'],
+  ['Skeleton Drops', '骷髅掉落'],
+  ['Skeleton drop', '骷髅掉落'],
+  ['Pepper Rex drop', '霸王喷火龙掉落'],
+  ['Haunted Skull drop', '闹鬼骷髅掉落'],
+  ['Duggy drop', '掘地虫掉落'],
+  ['Most monsters', '大多数怪物'],
+  ['Most Bats', '大多数蝙蝠'],
+  ['Several monsters', '多种怪物'],
+  ['Duggy', '掘地虫'],
+  ['Stone Golem', '石头傀儡'],
+  ['Dwarvish Sentry', '矮人哨兵'],
+  ['Green Slimes', '绿色史莱姆'],
+  ['Blue Slimes', '蓝色史莱姆'],
+  ['Black Slime', '黑色史莱姆'],
+  ['Slime Ball', '史莱姆球'],
+  ['Shadow creatures', '暗影生物'],
+  ['Carbon Ghost', '碳魂'],
+  ['Emerald Node', '绿宝石节点'],
+  ['Aquamarine Node', '海蓝宝石节点'],
+  ['Amethyst Node', '紫水晶节点'],
+  ['Diamond Node', '钻石节点'],
+  ['Topaz Node', '黄水晶节点'],
+  ['Ruby Node', '红宝石节点'],
+  ['Jade Node', '翡翠节点'],
+  ['Iridium Node', '铱矿石节点'],
+  ['Gem Node', '宝石节点'],
+  ['Bone Nodes', '骨头节点'],
+  ['Coal Nodes', '煤矿节点'],
+  ['Mystic Stone', '神秘石'],
   ['Artifact Trove', '古物宝藏'],
-  ['Omni Geode', '万象晶球'],
   ['Frozen Geode', '冰封晶球'],
   ['Magma Geode', '岩浆晶球'],
-  ['Mystery Box', '谜之盒'],
-  ['Golden Coconut', '金椰子'],
-  ['Fishing', '钓鱼'],
-  ['Foraging', '采集'],
-  ['Panning', '淘金'],
-  ['Tilling', '耕地'],
-  ['Monsters', '怪物'],
-  ['Ocean', '海洋'],
-  ['Beach', '海滩'],
-  ['Desert', '沙漠'],
+  ['Omni Geode', '万象晶球'],
+  ['Geodes (all types)', '各种晶球'],
+  ['Garbage Can', '垃圾桶'],
+  ['Quarry Mine', '采石场矿井'],
+  ['Skull Cavern', '骷髅洞穴'],
+  ['Volcano Dungeon', '火山地牢'],
+  ['Volcano Caldera', '火山口'],
+  ['Secret Woods', '秘密森林'],
+  ['Mutant Bug Lair', '变异虫穴'],
+  ["Witch's Swamp", '女巫沼泽'],
+  ['Mountain Lake', '山间湖泊'],
+  ['Forest Pond', '森林池塘'],
+  ['Ginger Island', '姜岛'],
+  ['Blacksmith shop', '铁匠铺'],
+  ['Tilling in Mines', '在矿井耕地'],
+  ['Winter Tilling', '冬季耕地'],
+  ['The Farm', '农场'],
+  ['The Mines', '矿井'],
+  ['Backwoods', '后山'],
+  ['Bus Stop', '巴士站'],
+  ['Railroad', '铁路'],
   ['Mountain', '山区'],
   ['Forest', '森林'],
+  ['Beach', '海滩'],
+  ['Desert', '沙漠'],
+  ['Ocean', '海洋'],
   ['River', '河流'],
-  ['Pond', '池塘'],
-  ['Lake', '湖泊'],
-  ['Town', '小镇'],
-  ['Farm', '农场'],
   ['Sewers', '下水道'],
+  ['Oasis', '绿洲'],
+  ['Krobus', '科罗布斯'],
+  ['Quarry', '采石场'],
+  ['Panning', '淘金'],
+  ['Fishing', '钓鱼'],
+  ['Tilling', '耕地'],
+  ['Monsters', '怪物'],
+  ['Farm', '农场'],
+  ['Town', '小镇'],
   ['Mines', '矿井'],
-  ['Cavern', '洞穴'],
-  ['Cave', '洞穴'],
-  ['any floor', '任意层'],
-  ['any weather', '任意天气'],
-  ['any season', '任意季节'],
-  ['Spring', '春季'],
-  ['Summer', '夏季'],
-  ['Fall', '秋季'],
-  ['Winter', '冬季'],
+  ['Geode', '晶球'],
 ];
 
-const FESTIVALS: Record<string, { name: string; date: string; description: string }> = {
-  spring13: { name: '复活节', date: '春季 13 日', description: '在煤矿森林的河边寻找彩蛋，与村民一起庆祝春天的到来。' },
-  spring24: { name: '花舞节', date: '春季 24 日', description: '在煤矿森林与村民共舞，单身村民可以邀请舞伴。' },
-  summer11: { name: '夏威夷宴会', date: '夏季 11 日', description: '在海滩举办百乐餐，每位村民带来一道菜放进大锅。' },
-  summer28: { name: '月光水母之舞', date: '夏季 28 日', description: '夜晚在海滩观看月光水母迁徙的浪漫节日。' },
-  fall16: { name: '星露谷展览会', date: '秋季 16 日', description: '在鹈鹕镇广场展示农副产品，参加小游戏并赢取星之果实。' },
-  fall27: { name: '万灵节', date: '秋季 27 日', description: '夜晚在鹈鹕镇广场参加万圣节活动，挑战迷宫赢取黄金南瓜。' },
-  winter8: { name: '冰雪节', date: '冬季 8 日', description: '在煤矿森林参加冰钓比赛，并欣赏村民制作的冰雕。' },
-  winter25: { name: '冬日星盛宴', date: '冬季 25 日', description: '在鹈鹕镇广场与村民交换礼物，共享节日大餐。' },
-  spring15: { name: '沙漠节', date: '春季 15 日', description: '在卡利科沙漠举办的三天节日，有商店、比赛和演出。' },
-  spring16: { name: '沙漠节', date: '春季 16 日', description: '在卡利科沙漠举办的三天节日，有商店、比赛和演出。' },
-  spring17: { name: '沙漠节', date: '春季 17 日', description: '在卡利科沙漠举办的三天节日，有商店、比赛和演出。' },
-  summer20: { name: '鳟鱼大赛', date: '夏季 20 日', description: '在煤矿森林举办的钓鱼比赛，钓到带标签的虹鳟鱼可兑换奖励。' },
-  summer21: { name: '鳟鱼大赛', date: '夏季 21 日', description: '在煤矿森林举办的钓鱼比赛，钓到带标签的虹鳟鱼可兑换奖励。' },
-  winter12: { name: '鱿鱼节', date: '冬季 12 日', description: '在海滩举办的鱿鱼垂钓节日，可兑换奖励。' },
-  winter13: { name: '鱿鱼节', date: '冬季 13 日', description: '在海滩举办的鱿鱼垂钓节日，可兑换奖励。' },
+// 保持长词优先替换，避免短词抢先匹配
+const SORTED_LOCATION_TERMS_ZH = [...LOCATION_TERMS_ZH].sort((a, b) => b[0].length - a[0].length);
+
+export function translateWikiLocationZh(raw: string): string {
+  let out = raw;
+
+  for (const [en, zh] of SORTED_LOCATION_TERMS_ZH) {
+    if (out.includes(en)) {
+      out = out.split(en).join(zh);
+    }
+  }
+
+  out = out.replace(/\(any floor\)/gi, '（任意层）');
+
+  // 楼层括号：Floors 1-120 / Floor 20 / Floor 100+ / Floors 20 & 60 / levels 20, 60, and 100
+  out = out.replace(/\((?:Floors?|floors?|levels?)\s+([^)]+)\)/g, (_, inner: string) => {
+    const cleaned = inner.trim();
+    if (/^any floor$/i.test(cleaned)) {
+      return '（任意层）';
+    }
+    if (cleaned.includes('&')) {
+      const parts = cleaned
+        .split('&')
+        .map((part) => part.trim())
+        .filter(Boolean);
+      return `（${parts.map((part) => `${part} 层`).join('和')}）`;
+    }
+    if (cleaned.includes(',')) {
+      const parts = cleaned
+        .replace(/,?\s+and\s+/i, ',')
+        .split(',')
+        .map((part) => part.trim())
+        .filter(Boolean);
+      return `（${parts.join('、')} 层）`;
+    }
+    if (/^\d+\+$/.test(cleaned)) {
+      return `（${cleaned.slice(0, -1)} 层以上）`;
+    }
+    if (/^\d+\s*-\s*\d+$/.test(cleaned)) {
+      return `（${cleaned.replace(/\s*-\s*/, '-')} 层）`;
+    }
+    if (/^\d+$/.test(cleaned)) {
+      return `（第 ${cleaned} 层）`;
+    }
+    return `（${cleaned}）`;
+  });
+
+  out = out.replace(/\(floor\s+(\d+)\s*-\s*(\d+)\)/gi, '（$1-$2 层）');
+  out = out.replace(/\(floor\s+(\d+)\+\)/gi, '（$1 层以上）');
+  out = out.replace(/\(Mining Level\s+(\d+)(\+)?\)/gi, (_, lv: string, plus?: string) => `（采矿 ${lv} 级${plus ? '以上' : ''}）`);
+  out = out.replace(/Secret Note #(\d+)/g, '秘密笔记 #$1');
+
+  // 其余括号（多为概率百分比）
+  out = out.replace(/\(([^()]*)\)/g, '（$1）');
+  out = out.replace(/\s+（/g, '（');
+
+  return out;
+}
+
+function localizeLocation(raw: string | string[] | undefined, zh: boolean): string {
+  if (!raw) {
+    return '';
+  }
+  if (Array.isArray(raw)) {
+    if (!zh) {
+      return raw.join(', ');
+    }
+    return raw.map(translateWikiLocationZh).join('、');
+  }
+  return zh ? translateWikiLocationZh(raw) : raw;
+}
+
+function localizeFishLocation(raw: string | undefined, zh: boolean): string {
+  if (!raw) {
+    return '';
+  }
+  if (!zh) {
+    return raw;
+  }
+  const parts = raw
+    .split(/,\s*(?![^()]*\))/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  return parts.map(translateWikiLocationZh).join('、');
+}
+
+const FESTIVALS: Record<string, { zh: { name: string; date: string; description: string }; en: { name: string; date: string; description: string } }> = {
+  spring13: {
+    zh: { name: '复活节', date: '春季 13 日', description: '在煤矿森林的河边寻找彩蛋，与村民一起庆祝春天的到来。' },
+    en: {
+      name: 'Egg Festival',
+      date: 'Spring 13',
+      description: 'Hunt for eggs by the river in Cindersap Forest and celebrate the arrival of spring with the villagers.',
+    },
+  },
+  spring24: {
+    zh: { name: '花舞节', date: '春季 24 日', description: '在煤矿森林与村民共舞，单身村民可以邀请舞伴。' },
+    en: {
+      name: 'Flower Dance',
+      date: 'Spring 24',
+      description: 'Dance with the villagers in Cindersap Forest. Single villagers can be invited as dance partners.',
+    },
+  },
+  summer11: {
+    zh: { name: '夏威夷宴会', date: '夏季 11 日', description: '在海滩举办百乐餐，每位村民带来一道菜放进大锅。' },
+    en: {
+      name: 'Luau',
+      date: 'Summer 11',
+      description: 'A potluck on the beach where each villager brings a dish to add to the soup.',
+    },
+  },
+  summer28: {
+    zh: { name: '月光水母之舞', date: '夏季 28 日', description: '夜晚在海滩观看月光水母迁徙的浪漫节日。' },
+    en: {
+      name: 'Dance of the Moonlight Jellies',
+      date: 'Summer 28',
+      description: 'A romantic festival on the beach at night to watch the moonlight jellies migrate.',
+    },
+  },
+  fall16: {
+    zh: { name: '星露谷展览会', date: '秋季 16 日', description: '在鹈鹕镇广场展示农副产品，参加小游戏并赢取星之果实。' },
+    en: {
+      name: 'Stardew Valley Fair',
+      date: 'Fall 16',
+      description: 'Show off farm goods in Pelican Town square, play mini-games and win a Stardrop.',
+    },
+  },
+  fall27: {
+    zh: { name: '万灵节', date: '秋季 27 日', description: '夜晚在鹈鹕镇广场参加万圣节活动，挑战迷宫赢取黄金南瓜。' },
+    en: {
+      name: "Spirit's Eve",
+      date: 'Fall 27',
+      description: 'A Halloween event in Pelican Town square at night; brave the maze to win a Golden Pumpkin.',
+    },
+  },
+  winter8: {
+    zh: { name: '冰雪节', date: '冬季 8 日', description: '在煤矿森林参加冰钓比赛，并欣赏村民制作的冰雕。' },
+    en: {
+      name: 'Festival of Ice',
+      date: 'Winter 8',
+      description: 'An ice fishing contest in Cindersap Forest, with ice sculptures made by villagers.',
+    },
+  },
+  winter25: {
+    zh: { name: '冬日星盛宴', date: '冬季 25 日', description: '在鹈鹕镇广场与村民交换礼物，共享节日大餐。' },
+    en: {
+      name: 'Feast of the Winter Star',
+      date: 'Winter 25',
+      description: 'Exchange gifts with villagers in Pelican Town square and share a holiday feast.',
+    },
+  },
+  spring15: {
+    zh: { name: '沙漠节', date: '春季 15 日', description: '在卡利科沙漠举办的三天节日，有商店、比赛和演出。' },
+    en: {
+      name: 'Desert Festival',
+      date: 'Spring 15',
+      description: 'A three-day festival in Calico Desert with shops, competitions and performances.',
+    },
+  },
+  spring16: {
+    zh: { name: '沙漠节', date: '春季 16 日', description: '在卡利科沙漠举办的三天节日，有商店、比赛和演出。' },
+    en: {
+      name: 'Desert Festival',
+      date: 'Spring 16',
+      description: 'A three-day festival in Calico Desert with shops, competitions and performances.',
+    },
+  },
+  spring17: {
+    zh: { name: '沙漠节', date: '春季 17 日', description: '在卡利科沙漠举办的三天节日，有商店、比赛和演出。' },
+    en: {
+      name: 'Desert Festival',
+      date: 'Spring 17',
+      description: 'A three-day festival in Calico Desert with shops, competitions and performances.',
+    },
+  },
+  summer20: {
+    zh: { name: '鳟鱼大赛', date: '夏季 20 日', description: '在煤矿森林举办的钓鱼比赛，钓到带标签的虹鳟鱼可兑换奖励。' },
+    en: {
+      name: 'Trout Derby',
+      date: 'Summer 20',
+      description: 'A fishing derby in Cindersap Forest; catch tagged rainbow trout to redeem prizes.',
+    },
+  },
+  summer21: {
+    zh: { name: '鳟鱼大赛', date: '夏季 21 日', description: '在煤矿森林举办的钓鱼比赛，钓到带标签的虹鳟鱼可兑换奖励。' },
+    en: {
+      name: 'Trout Derby',
+      date: 'Summer 21',
+      description: 'A fishing derby in Cindersap Forest; catch tagged rainbow trout to redeem prizes.',
+    },
+  },
+  winter12: {
+    zh: { name: '鱿鱼节', date: '冬季 12 日', description: '在海滩举办的鱿鱼垂钓节日，可兑换奖励。' },
+    en: {
+      name: 'SquidFest',
+      date: 'Winter 12',
+      description: 'A squid fishing festival on the beach with prizes to redeem.',
+    },
+  },
+  winter13: {
+    zh: { name: '鱿鱼节', date: '冬季 13 日', description: '在海滩举办的鱿鱼垂钓节日，可兑换奖励。' },
+    en: {
+      name: 'SquidFest',
+      date: 'Winter 13',
+      description: 'A squid fishing festival on the beach with prizes to redeem.',
+    },
+  },
 };
 
-const PROFESSION_DESCRIPTIONS: Record<string, string> = {
+const PROFESSION_DESCRIPTIONS_ZH: Record<string, string> = {
   '0': '动物产品价值提高 20%。',
   '1': '农作物价值提高 10%。',
   '2': '与鸡舍动物友好度提升速度翻倍，孵化时间减半。',
@@ -228,12 +488,72 @@ const PROFESSION_DESCRIPTIONS: Record<string, string> = {
   '29': '暴击造成 2 倍伤害。',
 };
 
+// 成就奖励物品（帽子等）的官方中文名
+const ACHIEVEMENT_REWARD_ZH: Record<string, string> = {
+  "Good Ol' Cap": '老伙计帽',
+  'Lucky Bow': '幸运蝴蝶结',
+  'Cool Cap': '凉帽',
+  'Bowler Hat': '圆顶礼帽',
+  Sombrero: '墨西哥帽',
+  'Cowboy Hat': '牛仔帽',
+  'Butterfly Bow': '蝴蝶结',
+  'Mouse Ears': '老鼠耳朵',
+  'Cat Ears': '猫耳',
+  Tiara: '三重冕',
+  'Santa Hat': '圣诞帽',
+  Earmuffs: '护耳',
+  'Delicate Bow': '精美蝴蝶结',
+  'Plum Chapeau': '紫红小帽',
+  "Archer's Cap, Chef Hat": '射手帽、厨师帽',
+  Tropiclip: '热带风小发卡',
+  "Hunter's Cap": '猎人帽',
+  Daisy: '雏菊发卡',
+  'Trucker Hat': '司机帽',
+  "Gnome's Cap": '土地神帽',
+  "Sou'wester": '防雨帽',
+  'Official Cap': '大檐帽',
+  'Eye Patch': '眼罩',
+  'Watermelon Band': '西瓜发卡',
+  'Blue Bonnet': '蓝色软帽',
+  'Polka Bow': '波尔卡蝴蝶结',
+  'Chicken Mask': '小鸡面具',
+  'Cowpoke Hat': '专业牛仔帽',
+  'Cowgal Hat': '牛仔女郎帽',
+  'Goblin Mask': '哥布林面具',
+  'Prairie King Arcade System': '草原之王街机系统',
+  'Skull Key': '骷髅钥匙',
+  'Stardew Hero Trophy': '星露谷英雄奖杯',
+  'Soda Machine': '汽水机',
+  'Paper Hat': '纸帽子',
+  'Pageboy Cap': '报童帽',
+  'Jester Hat': '小丑帽',
+  'Blue Ribbon': '蓝丝带',
+  "Governor's Hat": '州长帽',
+  'White Bow': '白色蝴蝶结',
+  'Space Helmet': '太空头盔',
+  'Infinity Crown': '无限之冠',
+  'Junimo Hat': '祝尼魔帽子',
+};
+
+// 矿物 / 古物在 wiki 数据中的捐赠备注
+const DONATION_NOTES_ZH: Record<string, string> = {
+  'One of four scrolls; donating all four unlocks Dwarvish Translation Guide':
+    '四卷卷轴之一；全部捐赠可解锁矮人语翻译指南',
+  'Can be hatched in an Incubator to obtain a Dinosaur': '可在孵化器中孵化出一只恐龙',
+  'Donating grants Ancient Seed crafting recipe and 1 Ancient Seeds pack':
+    '捐赠可获得上古种子制作配方和 1 包上古种子',
+  'Donating grants a Flute Block': '捐赠可获得长笛块',
+  'Donating grants a Drum Block': '捐赠可获得鼓块',
+  'Part of the Sloth Skeleton display in the museum': '博物馆树懒骨架展品的一部分',
+};
+
 let extrasCache: Promise<{
   names: Record<string, string>;
   objects: Map<string, ObjectDataEntry>;
   npcNames: Record<string, string>;
-  achievementsZh: Record<string, string>;
+  achievementsData: Record<string, string>;
   mailData: Record<string, string>;
+  secretNotesData: Record<string, string>;
 }> | null = null;
 
 function loadExtras() {
@@ -241,15 +561,17 @@ function loadExtras() {
     extrasCache = Promise.all([
       loadItemNames(),
       loadObjectData(),
-      loadXnbJson<Record<string, string>>('Strings/NPCNames.zh-CN.xnb').catch(() => ({}) as Record<string, string>),
-      loadXnbJson<Record<string, string>>('Data/Achievements.zh-CN.xnb').catch(() => ({}) as Record<string, string>),
-      loadXnbJson<Record<string, string>>('Data/Mail.xnb').catch(() => ({}) as Record<string, string>),
-    ]).then(([names, objects, npcNames, achievementsZh, mailData]) => ({
+      loadXnbJson<Record<string, string>>(langFile('Strings/NPCNames.xnb')).catch(() => ({}) as Record<string, string>),
+      loadXnbJson<Record<string, string>>(langFile('Data/Achievements.xnb')).catch(() => ({}) as Record<string, string>),
+      loadXnbJson<Record<string, string>>(langFile('Data/Mail.xnb')).catch(() => ({}) as Record<string, string>),
+      loadXnbJson<Record<string, string>>(langFile('Data/SecretNotes.xnb')).catch(() => ({}) as Record<string, string>),
+    ]).then(([names, objects, npcNames, achievementsData, mailData, secretNotesData]) => ({
       names,
       objects,
       npcNames,
-      achievementsZh,
+      achievementsData,
       mailData,
+      secretNotesData,
     }));
     extrasCache.catch(() => {
       extrasCache = null;
@@ -262,10 +584,16 @@ function translateSeasons(seasons?: string[]): string {
   if (!seasons || seasons.length === 0) {
     return '';
   }
+  const zh = !isEnglish();
   if (seasons.length >= 4) {
-    return '全年';
+    return zh ? '全年' : 'All year';
   }
-  return seasons.map((season) => SEASON_ZH[season.toLowerCase()] ?? season).join('、');
+  return seasons
+    .map((season) => {
+      const label = SEASON_LABELS[season.toLowerCase()];
+      return label ? (zh ? label.zh : label.en) : season;
+    })
+    .join(zh ? '、' : ', ');
 }
 
 function parseClock(raw: string): string | null {
@@ -280,10 +608,13 @@ function parseClock(raw: string): string | null {
   return `${String(hour).padStart(2, '0')}:${match[2]}`;
 }
 
-// 把 wiki 数据里的 "12:00 PM – 4:00 PM" 转成 24 小时制
+// 中文界面把 wiki 数据里的 "12:00 PM – 4:00 PM" 转成 24 小时制，英文界面保留原样
 function translateTime(raw?: string): string {
   if (!raw) {
     return '';
+  }
+  if (isEnglish()) {
+    return raw;
   }
   const parts = raw.split(/\s*[–—-]\s*/);
   if (parts.length !== 2) {
@@ -301,28 +632,19 @@ function translateWeather(raw?: string): string {
   if (!raw) {
     return '';
   }
+  const zh = !isEnglish();
+  const labelFor = (part: string): string => {
+    const label = WEATHER_LABELS[part.trim().toLowerCase()];
+    return label ? (zh ? label.zh : label.en) : part.trim();
+  };
   const lower = raw.toLowerCase();
-  if (WEATHER_ZH[lower]) {
-    return WEATHER_ZH[lower];
+  if (WEATHER_LABELS[lower]) {
+    return labelFor(raw);
   }
   return raw
     .split(/[,/]/)
-    .map((part) => WEATHER_ZH[part.trim().toLowerCase()] ?? part.trim())
-    .join('、');
-}
-
-function translateLocation(raw?: string | string[]): string {
-  const text = Array.isArray(raw) ? raw.join('；') : raw;
-  if (!text) {
-    return '';
-  }
-  let result = text;
-  for (const [en, zh] of LOCATION_TERMS) {
-    if (result.includes(en)) {
-      result = result.split(en).join(zh);
-    }
-  }
-  return result;
+    .map(labelFor)
+    .join(zh ? '、' : ', ');
 }
 
 function translateIngredient(
@@ -331,13 +653,13 @@ function translateIngredient(
 ): string {
   const id = String(ingredient.id);
   if (id === '-5') {
-    return '任意蛋';
+    return t('任意蛋', 'Any Egg');
   }
   if (id === '-6') {
-    return '任意牛奶';
+    return t('任意牛奶', 'Any Milk');
   }
   if (id === '-4') {
-    return '任意鱼';
+    return t('任意鱼', 'Any Fish');
   }
   const translated = translateItemName({ name: ingredient.name, type: 'Object', itemId: id }, names);
   return translated || ingredient.name;
@@ -347,15 +669,19 @@ function translateCraftSource(source: string | undefined, npcNames: Record<strin
   if (!source) {
     return '';
   }
+  const zh = !isEnglish();
   if (source === 'Starter') {
-    return '初始解锁';
+    return zh ? '初始解锁' : 'Starter';
   }
   if (source === 'Special') {
-    return '特殊来源';
+    return zh ? '特殊来源' : 'Special';
+  }
+  if (!zh) {
+    return source;
   }
   const levelMatch = /^(.+?) Level (\d+)$/.exec(source);
   if (levelMatch) {
-    const skill = SKILL_ZH[levelMatch[1]] ?? levelMatch[1];
+    const skill = SKILL_LABELS[levelMatch[1]]?.zh ?? levelMatch[1];
     return `${skill} ${levelMatch[2]} 级`;
   }
   const heartsMatch = /^(.+?) \((\d+) hearts\)$/.exec(source);
@@ -369,9 +695,18 @@ function translateCraftSource(source: string | undefined, npcNames: Record<strin
 function cleanMailBody(raw: string, farmerName: string): string {
   const body = raw.split('[#]')[0];
   return body
-    .replace(/%[^%]*%+/g, '')
+    .replace(/%[A-Za-z][^%]*%*/g, '')
     .replace(/\^/g, '\n')
-    .replace(/@/g, farmerName || '农夫')
+    .replace(/@/g, farmerName || t('农夫', 'Farmer'))
+    .trim();
+}
+
+function cleanSecretNote(raw: string): string {
+  return raw
+    .replace(/%?revealtaste:[^%]*/gi, '')
+    .replace(/%[^%]*%/g, '')
+    .replace(/\^/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
     .trim();
 }
 
@@ -383,14 +718,14 @@ function mailGiftLines(raw: string, names: Record<string, string>): TooltipStatL
     const id = match[2];
     const count = Number(match[3]);
     const name = translateItemName({ name: id, type: 'Object', itemId: id }, names);
-    lines.push({ text: `附赠：${name || id} ×${count}` });
+    lines.push({ text: t(`附赠：${name || id} ×${count}`, `Enclosed: ${name || id} ×${count}`) });
   }
   const money = /%item money (\d+)/.exec(raw);
   if (money) {
-    lines.push({ text: `附赠：${money[1]} 金` });
+    lines.push({ text: t(`附赠：${money[1]} 金`, `Enclosed: ${money[1]}g`) });
   }
   if (/%item cookingRecipe/.test(raw)) {
-    lines.push({ text: '附赠：一份烹饪食谱' });
+    lines.push({ text: t('附赠：一份烹饪食谱', 'Enclosed: A cooking recipe') });
   }
   return lines;
 }
@@ -415,66 +750,71 @@ export async function buildCollectionTooltip(
   item: CollectionItem,
   farmerName: string,
 ): Promise<TooltipItem> {
-  const { names, objects, npcNames, achievementsZh, mailData } = await loadExtras();
+  const { names, objects, npcNames, achievementsData, mailData, secretNotesData } = await loadExtras();
+  const zh = !isEnglish();
 
+  const suffix = zh ? '' : ` · ${item.nameEn}`;
   const base: TooltipItem = {
     name: item.name,
     nameEn: item.nameEn,
     description: '',
     stack: 0,
     quality: 0,
-    meta: `${item.obtained ? '已获得' : '未获得'} · ${item.nameEn}`,
+    meta: `${item.obtained ? t('已获得', 'Obtained') : t('未获得', 'Not obtained')}${suffix}`,
   };
   const stats: TooltipStatLine[] = [];
 
   const objectDescription = (nameEn: string, id: string, type = 'Object'): string =>
     translateItemDescription({ name: nameEn, type, itemId: id }, names);
 
+  const priceText = (price: number): string => t(`基础售价：${price} 金`, `Base price: ${price}g`);
+
   if (key === 'fish') {
     const entry = fishList.find((fish) => String(fish.id) === item.id || fish.name === item.nameEn);
-    base.categoryName = '鱼';
+    base.categoryName = t('鱼', 'Fish');
     base.categoryColor = 'rgb(0, 0, 139)';
     base.description = objectDescription(item.nameEn, item.id) || entry?.description || '';
     if (entry) {
       const seasons = translateSeasons(entry.seasons);
       if (seasons) {
-        stats.push({ text: `季节：${seasons}` });
+        stats.push({ text: t(`季节：${seasons}`, `Season: ${seasons}`) });
       }
       const time = translateTime(entry.time);
       if (time) {
-        stats.push({ text: `时间：${time}` });
+        stats.push({ text: t(`时间：${time}`, `Time: ${time}`) });
       }
       const weather = translateWeather(entry.weather);
       if (weather) {
-        stats.push({ text: `天气：${weather}` });
+        stats.push({ text: t(`天气：${weather}`, `Weather: ${weather}`) });
       }
-      const location = translateLocation(entry.location);
+      const location = localizeFishLocation(entry.location, zh);
       if (location) {
-        stats.push({ text: `地点：${location}` });
+        stats.push({ text: t(`地点：${location}`, `Location: ${location}`) });
       }
       if (typeof entry.difficulty === 'number') {
-        stats.push({ text: `钓鱼难度：${entry.difficulty}` });
+        stats.push({ text: t(`钓鱼难度：${entry.difficulty}`, `Fishing difficulty: ${entry.difficulty}`) });
       }
       if (typeof entry.sellPrice === 'number') {
-        stats.push({ text: `基础售价：${entry.sellPrice} 金` });
+        stats.push({ text: priceText(entry.sellPrice) });
       }
     }
   } else if (key === 'minerals' || key === 'artifacts') {
     const list = key === 'minerals' ? mineralList : artifactList;
     const entry = list.find((mineral) => String(mineral.id) === item.id || mineral.name === item.nameEn);
-    base.categoryName = key === 'minerals' ? '矿物' : '古物';
+    base.categoryName = key === 'minerals' ? t('矿物', 'Mineral') : t('古物', 'Artifact');
     base.categoryColor = key === 'minerals' ? 'rgb(110, 0, 90)' : null;
     base.description = objectDescription(item.nameEn, item.id) || entry?.description || '';
     if (entry) {
       if (typeof entry.sellPrice === 'number') {
-        stats.push({ text: `基础售价：${entry.sellPrice} 金` });
+        stats.push({ text: priceText(entry.sellPrice) });
       }
-      const location = translateLocation(entry.locations);
+      const location = localizeLocation(entry.locations, zh);
       if (location) {
-        stats.push({ text: `获取地点：${location}` });
+        stats.push({ text: t(`获取地点：${location}`, `Found at: ${location}`) });
       }
       if (entry.donationNotes) {
-        stats.push({ text: `捐赠备注：${entry.donationNotes}` });
+        const note = zh ? (DONATION_NOTES_ZH[entry.donationNotes] ?? entry.donationNotes) : entry.donationNotes;
+        stats.push({ text: t(`捐赠备注：${note}`, `Donation note: ${note}`) });
       }
     }
   } else if (key === 'shipped') {
@@ -483,11 +823,11 @@ export async function buildCollectionTooltip(
     base.categoryColor = info.categoryColor;
     base.description = objectDescription(item.nameEn, item.id) || item.nameEn;
     if (info.price > 0) {
-      stats.push({ text: `基础售价：${info.price} 金` });
+      stats.push({ text: priceText(info.price) });
     }
   } else if (key === 'cookingRecipes') {
     const entry = cookingList.find((dish) => dish.name === item.nameEn);
-    base.categoryName = '料理';
+    base.categoryName = t('料理', 'Cooking');
     base.categoryColor = 'rgb(220, 60, 0)';
     base.description = objectDescription(item.nameEn, entry?.id ?? '') || entry?.description || '';
     if (entry) {
@@ -495,109 +835,131 @@ export async function buildCollectionTooltip(
         const parts = entry.ingredients.map(
           (ingredient) => `${translateIngredient(ingredient, names)} ×${ingredient.quantity}`,
         );
-        stats.push({ text: `所需食材：${parts.join('、')}` });
+        stats.push({ text: t(`所需食材：${parts.join('、')}`, `Ingredients: ${parts.join(', ')}`) });
       }
       if (entry.energyHealth) {
         const energy = entry.energyHealth.energy ?? 0;
         const health = entry.energyHealth.health ?? 0;
         if (energy > 0) {
-          stats.push({ icon: cursorIcon(0, 428), text: `+${energy} 能量` });
+          stats.push({ icon: cursorIcon(0, 428), text: t(`+${energy} 能量`, `+${energy} Energy`) });
         }
         if (health > 0) {
-          stats.push({ icon: cursorIcon(0, 438), text: `+${health} 生命值` });
+          stats.push({ icon: cursorIcon(0, 438), text: t(`+${health} 生命值`, `+${health} Health`) });
         }
       }
       if (typeof entry.sellPrice === 'number' && entry.sellPrice > 0) {
-        stats.push({ text: `基础售价：${entry.sellPrice} 金` });
+        stats.push({ text: priceText(entry.sellPrice) });
       }
     }
   } else if (key === 'craftingRecipes') {
     const entry = craftingList.find((recipe) => recipe.name === item.nameEn);
-    base.categoryName = '制作配方';
+    base.categoryName = t('制作配方', 'Crafting Recipe');
     base.description = objectDescription(entry?.output?.name ?? item.nameEn, entry?.output?.id ?? '') || entry?.description || '';
     if (entry) {
       if (entry.ingredients?.length) {
         const parts = entry.ingredients.map(
           (ingredient) => `${translateIngredient(ingredient, names)} ×${ingredient.quantity}`,
         );
-        stats.push({ text: `所需材料：${parts.join('、')}` });
+        stats.push({ text: t(`所需材料：${parts.join('、')}`, `Materials: ${parts.join(', ')}`) });
       }
       if (entry.output) {
-        stats.push({ text: `产物：${translateIngredient(entry.output, names)} ×${entry.output.quantity}` });
+        stats.push({
+          text: t(
+            `产物：${translateIngredient(entry.output, names)} ×${entry.output.quantity}`,
+            `Produces: ${translateIngredient(entry.output, names)} ×${entry.output.quantity}`,
+          ),
+        });
       }
       const source = translateCraftSource(entry.source, npcNames);
       if (source) {
-        stats.push({ text: `解锁条件：${source}` });
+        stats.push({ text: t(`解锁条件：${source}`, `Unlocked by: ${source}`) });
       }
     }
   } else if (key === 'achievements') {
-    const raw = achievementsZh[item.id];
-    const zhDescription = raw ? raw.split('^')[1] ?? '' : '';
+    const raw = achievementsData[item.id];
+    const localizedDescription = raw ? raw.split('^')[1] ?? '' : '';
     const entry = achievementList.find((achievement) => String(achievement.id) === item.id);
-    base.categoryName = '成就';
-    base.description = zhDescription || entry?.description || '';
+    base.categoryName = t('成就', 'Achievement');
+    base.description = localizedDescription || entry?.description || '';
     if (entry?.reward) {
-      stats.push({ text: `奖励：${entry.reward}` });
+      const reward = zh ? (ACHIEVEMENT_REWARD_ZH[entry.reward] ?? entry.reward) : entry.reward;
+      stats.push({ text: t(`奖励：${reward}`, `Reward: ${reward}`) });
     }
-    base.meta = `${item.obtained ? '已解锁' : '未解锁'} · ${item.nameEn}`;
+    base.meta = `${item.obtained ? t('已解锁', 'Unlocked') : t('未解锁', 'Locked')}${suffix}`;
   } else if (key === 'secretNotes') {
     const entry = secretNoteList.find((note) => String(note.id) === item.id);
     const isJournal = Number(item.id) >= 1000;
-    base.categoryName = isJournal ? '日记残页' : '秘密笔记';
-    base.description = entry?.description || '';
-    base.meta = `${item.obtained ? '已发现' : '未发现'} · ${item.nameEn}`;
+    const raw = secretNotesData[item.id];
+    base.categoryName = isJournal ? t('日记残页', 'Journal Scrap') : t('秘密笔记', 'Secret Note');
+    base.description = raw ? cleanSecretNote(raw) : (entry?.description || '');
+    base.meta = `${item.obtained ? t('已发现', 'Found') : t('未发现', 'Not found')}${suffix}`;
   } else if (key === 'events') {
     const eventId = item.nameEn;
     if (eventId.startsWith('festival_')) {
       const festival = FESTIVALS[eventId.replace('festival_', '')];
-      base.categoryName = '节日';
+      base.categoryName = t('节日', 'Festival');
       if (festival) {
-        base.name = festival.name;
-        base.description = festival.description;
-        stats.push({ text: `日期：${festival.date}` });
+        const info = zh ? festival.zh : festival.en;
+        base.name = info.name;
+        base.description = info.description;
+        stats.push({ text: t(`日期：${info.date}`, `Date: ${info.date}`) });
       } else {
-        base.description = '节日活动。';
+        base.description = t('节日活动。', 'A festival event.');
       }
-      base.meta = `已触发 · ${eventId}`;
+      base.meta = `${t('已触发', 'Triggered')}${zh ? '' : ` · ${eventId}`}`;
     } else if (eventId === 'prizeTicketIntro') {
-      base.categoryName = '剧情事件';
-      base.description = '镇长刘易斯介绍兑奖券用途的引导事件。';
-      base.meta = `已触发 · ${eventId}`;
+      base.categoryName = t('剧情事件', 'Story Event');
+      base.description = t(
+        '镇长刘易斯介绍兑奖券用途的引导事件。',
+        'An introductory event where Mayor Lewis explains how prize tickets work.',
+      );
+      base.meta = `${t('已触发', 'Triggered')}${zh ? '' : ` · ${eventId}`}`;
     } else if (eventId === 'MovieTheaterScreening') {
-      base.categoryName = '剧情事件';
-      base.description = '在电影院观看电影的事件。';
-      base.meta = `已触发 · ${eventId}`;
+      base.categoryName = t('剧情事件', 'Story Event');
+      base.description = t('在电影院观看电影的事件。', 'An event where you watch a movie at the movie theater.');
+      base.meta = `${t('已触发', 'Triggered')}${zh ? '' : ` · ${eventId}`}`;
     } else {
       const entry = eventList.find((event) => String(event.id) === eventId);
-      base.categoryName = '村民事件';
+      base.categoryName = t('村民事件', 'Villager Event');
       if (entry) {
-        const npc = npcNames[entry.villager] ?? entry.villager;
-        base.description = entry.description || '';
-        stats.push({ text: `相关角色：${npc}` });
-        stats.push({ text: `好感度要求：${entry.hearts} 心` });
+        const npc = zh ? (npcNames[entry.villager] ?? entry.villager) : entry.villager;
+        base.description = zh
+          ? (eventZh[eventId] ?? t(`${npc}的 ${entry.hearts} 心事件`, `${npc}'s ${entry.hearts}-heart event`))
+          : (entry.description ?? '');
+        stats.push({ text: t(`相关角色：${npc}`, `Villager: ${npc}`) });
+        stats.push({
+          text: t(`好感度要求：${entry.hearts} 心`, `Friendship required: ${entry.hearts} hearts`),
+        });
       } else {
-        base.description = `剧情事件（事件 ID：${eventId}）`;
+        base.description = t(`剧情事件（事件 ID：${eventId}）`, `Story event (Event ID: ${eventId})`);
       }
-      base.meta = `已触发 · ${eventId}`;
+      base.meta = `${t('已触发', 'Triggered')}${zh ? '' : ` · ${eventId}`}`;
     }
   } else if (key === 'mail') {
     const raw = mailData[item.nameEn] ?? '';
-    base.categoryName = '信件';
+    base.categoryName = t('信件', 'Letter');
     base.description = cleanMailBody(raw, farmerName);
     stats.push(...mailGiftLines(raw, names));
-    base.meta = `已收到 · ${item.nameEn}`;
+    base.meta = `${t('已收到', 'Received')}${suffix}`;
   } else if (key === 'professions') {
     const entry = professionList.find((profession) => String(profession.id) === item.id);
     if (entry) {
-      const skill = entry.skill ? SKILL_ZH[entry.skill] ?? entry.skill : '';
-      base.categoryName = skill ? `${skill} · ${entry.level ?? 5} 级` : '职业';
-      base.description = PROFESSION_DESCRIPTIONS[item.id] ?? entry.description ?? '';
+      const skillInfo = entry.skill ? SKILL_LABELS[entry.skill] : undefined;
+      const skill = skillInfo ? (zh ? skillInfo.zh : skillInfo.en) : entry.skill ?? '';
+      base.categoryName = skill
+        ? t(`${skill} · ${entry.level ?? 5} 级`, `${skill} · Level ${entry.level ?? 5}`)
+        : t('职业', 'Profession');
+      base.description = zh
+        ? (PROFESSION_DESCRIPTIONS_ZH[item.id] ?? entry.description ?? '')
+        : (entry.description ?? '');
     } else {
-      base.categoryName = '职业';
+      base.categoryName = t('职业', 'Profession');
     }
   } else if (key === 'backpack') {
-    base.categoryName = '背包';
-    base.description = item.obtained ? `当前可容纳 ${item.id} 格物品。` : `拥有 ${item.id} 格容量的背包。`;
+    base.categoryName = t('背包', 'Backpack');
+    base.description = item.obtained
+      ? t(`当前可容纳 ${item.id} 格物品。`, `Can currently hold ${item.id} items.`)
+      : t(`拥有 ${item.id} 格容量的背包。`, `A backpack with ${item.id} slots.`);
   }
 
   if (stats.length > 0) {

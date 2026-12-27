@@ -1,5 +1,6 @@
 import type { FarmerAppearance, FarmerData } from '../save';
 import type { Rgba } from '../xml';
+import { t } from '../i18n';
 import type { FarmerAssets, HairMeta } from './assets';
 
 export const FARMER_CANVAS_WIDTH = 112;
@@ -93,7 +94,7 @@ function pixelsOf(canvas: HTMLCanvasElement): ImageData {
 
   const ctx = canvas.getContext('2d');
   if (!ctx) {
-    throw new Error('无法读取画布像素');
+    throw new Error(t('无法读取画布像素', 'Unable to read canvas pixels'));
   }
 
   const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
@@ -151,7 +152,7 @@ function recoloredBase(assets: FarmerAssets, input: RecolorInput): HTMLCanvasEle
   canvas.height = source.height;
   const ctx = canvas.getContext('2d');
   if (!ctx) {
-    throw new Error('无法创建画布');
+    throw new Error(t('无法创建画布', 'Unable to create canvas'));
   }
   ctx.drawImage(source, 0, 0);
 
@@ -296,7 +297,7 @@ function tintedRegion(
   canvas.height = sh;
   const ctx = canvas.getContext('2d');
   if (!ctx) {
-    throw new Error('无法创建画布');
+    throw new Error(t('无法创建画布', 'Unable to create canvas'));
   }
 
   ctx.drawImage(source, sx, sy, sw, sh, 0, 0, sw, sh);
@@ -701,9 +702,9 @@ export function describeOutfit(assets: FarmerAssets, farmer: FarmerData): { labe
     : pants?.name;
 
   return [
-    { label: '帽子', value: hat ? (assets.hatNames[hat.itemId] ?? hat.name) : '未佩戴' },
-    { label: '上衣', value: shirt ? (shirtName ?? shirt.name) : '默认' },
-    { label: '裤子', value: pants ? (pantsName ?? pants.name) : '默认' },
-    { label: '鞋子', value: boots ? (assets.bootNames[boots.itemId] ?? boots.name) : '默认' },
+    { label: t('帽子', 'Hat'), value: hat ? (assets.hatNames[hat.itemId] ?? hat.name) : t('未佩戴', 'None') },
+    { label: t('上衣', 'Shirt'), value: shirt ? (shirtName ?? shirt.name) : t('默认', 'Default') },
+    { label: t('裤子', 'Pants'), value: pants ? (pantsName ?? pants.name) : t('默认', 'Default') },
+    { label: t('鞋子', 'Boots'), value: boots ? (assets.bootNames[boots.itemId] ?? boots.name) : t('默认', 'Default') },
   ];
 }

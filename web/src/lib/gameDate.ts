@@ -1,25 +1,46 @@
+import { t } from './i18n';
+
 export const SEASONS = ['spring', 'summer', 'fall', 'winter'] as const;
 export type Season = (typeof SEASONS)[number];
 
-export const SEASON_LABEL: Record<Season, string> = {
-  spring: '春季',
-  summer: '夏季',
-  fall: '秋季',
-  winter: '冬季',
-};
+export function seasonLabel(season: Season): string {
+  switch (season) {
+    case 'spring':
+      return t('春季', 'Spring');
+    case 'summer':
+      return t('夏季', 'Summer');
+    case 'fall':
+      return t('秋季', 'Fall');
+    case 'winter':
+      return t('冬季', 'Winter');
+    default:
+      return season;
+  }
+}
 
 export const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
 export type Weekday = (typeof WEEKDAYS)[number];
 
-export const WEEKDAY_LABEL: Record<Weekday, string> = {
-  Mon: '周一',
-  Tue: '周二',
-  Wed: '周三',
-  Thu: '周四',
-  Fri: '周五',
-  Sat: '周六',
-  Sun: '周日',
-};
+export function weekdayLabel(weekday: Weekday): string {
+  switch (weekday) {
+    case 'Mon':
+      return t('周一', 'Mon');
+    case 'Tue':
+      return t('周二', 'Tue');
+    case 'Wed':
+      return t('周三', 'Wed');
+    case 'Thu':
+      return t('周四', 'Thu');
+    case 'Fri':
+      return t('周五', 'Fri');
+    case 'Sat':
+      return t('周六', 'Sat');
+    case 'Sun':
+      return t('周日', 'Sun');
+    default:
+      return weekday;
+  }
+}
 
 export const DAYS_PER_SEASON = 28;
 
@@ -62,9 +83,11 @@ export function weekdayOf(date: GameDate): Weekday {
 }
 
 export function formatDate(date: GameDate): string {
-  return `第 ${date.year} 年 ${SEASON_LABEL[date.season]} ${date.day} 日`;
+  const season = seasonLabel(date.season);
+  return t(`第 ${date.year} 年 ${season} ${date.day} 日`, `${season} ${date.day}, Year ${date.year}`);
 }
 
 export function formatShortDate(date: GameDate): string {
-  return `${SEASON_LABEL[date.season]}${date.day}日`;
+  const season = seasonLabel(date.season);
+  return t(`${season}${date.day}日`, `${season} ${date.day}`);
 }

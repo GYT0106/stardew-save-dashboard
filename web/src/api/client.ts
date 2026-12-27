@@ -1,3 +1,5 @@
+import { t } from '../lib/i18n';
+
 export interface SaveDto {
   id: string;
   folderName: string;
@@ -194,7 +196,7 @@ export interface FarmInfoResponse {
 
 async function readJson<T>(res: Response): Promise<T> {
   if (!res.ok) {
-    throw new Error(`请求失败：${res.status}`);
+    throw new Error(t(`请求失败：${res.status}`, `Request failed: ${res.status}`));
   }
   return (await res.json()) as T;
 }
@@ -206,7 +208,7 @@ export async function fetchState(): Promise<StateDto> {
 export async function fetchSaveText(id: string, kind: 'info' | 'main'): Promise<string> {
   const res = await fetch(`/api/save/${encodeURIComponent(id)}/${kind}`);
   if (!res.ok) {
-    throw new Error(`读取存档失败：${res.status}`);
+    throw new Error(t(`读取存档失败：${res.status}`, `Failed to read save: ${res.status}`));
   }
   return res.text();
 }
@@ -222,7 +224,7 @@ export async function fetchSaveSummary(id: string): Promise<SaveSummary> {
 export async function fetchAsset(path: string): Promise<ArrayBuffer> {
   const res = await fetch(`/api/asset?path=${encodeURIComponent(path)}`);
   if (!res.ok) {
-    throw new Error(`素材不存在：${path}`);
+    throw new Error(t(`素材不存在：${path}`, `Asset not found: ${path}`));
   }
   return res.arrayBuffer();
 }
@@ -243,7 +245,7 @@ export async function openSaveFolder(id: string): Promise<void> {
 export async function fetchChests(id: string): Promise<SaveChestsResponse> {
   const res = await fetch(`/api/save/${encodeURIComponent(id)}/chests`);
   if (!res.ok) {
-    throw new Error(`读取箱子失败：${res.status}`);
+    throw new Error(t(`读取箱子失败：${res.status}`, `Failed to read chests: ${res.status}`));
   }
   return (await res.json()) as SaveChestsResponse;
 }
@@ -251,7 +253,7 @@ export async function fetchChests(id: string): Promise<SaveChestsResponse> {
 export async function fetchInventory(id: string): Promise<InventoryResponse> {
   const res = await fetch(`/api/save/${encodeURIComponent(id)}/inventory`);
   if (!res.ok) {
-    throw new Error(`读取物品栏失败：${res.status}`);
+    throw new Error(t(`读取物品栏失败：${res.status}`, `Failed to read inventory: ${res.status}`));
   }
   return (await res.json()) as InventoryResponse;
 }
@@ -265,7 +267,7 @@ export interface WeatherResponse {
 export async function fetchWeather(id: string): Promise<WeatherResponse> {
   const res = await fetch(`/api/save/${encodeURIComponent(id)}/weather`);
   if (!res.ok) {
-    throw new Error(`读取天气失败：${res.status}`);
+    throw new Error(t(`读取天气失败：${res.status}`, `Failed to read weather: ${res.status}`));
   }
   return (await res.json()) as WeatherResponse;
 }
@@ -281,7 +283,7 @@ export async function fetchModItems(): Promise<ModItemsResponse> {
 export async function fetchFarmInfo(id: string): Promise<FarmInfoResponse> {
   const res = await fetch(`/api/save/${encodeURIComponent(id)}/farm`);
   if (!res.ok) {
-    throw new Error(`读取农场建筑失败：${res.status}`);
+    throw new Error(t(`读取农场建筑失败：${res.status}`, `Failed to read farm buildings: ${res.status}`));
   }
   return (await res.json()) as FarmInfoResponse;
 }
@@ -297,11 +299,11 @@ export async function editSave(id: string, payload: EditPayload): Promise<EditRe
   try {
     data = (await res.json()) as EditResponse;
   } catch {
-    data = { ok: false, error: `请求失败：${res.status}` };
+    data = { ok: false, error: t(`请求失败：${res.status}`, `Request failed: ${res.status}`) };
   }
 
   if (!res.ok) {
-    return { ok: false, error: data.error ?? `保存失败：${res.status}` };
+    return { ok: false, error: data.error ?? t(`保存失败：${res.status}`, `Save failed: ${res.status}`) };
   }
 
   return data;

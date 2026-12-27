@@ -1,4 +1,5 @@
 import type { EnchantmentDto } from '../api/client';
+import { t } from './i18n';
 import type { BuffAttributesData, ObjectDataEntry } from './objectData';
 
 export interface TooltipIconSpec {
@@ -60,18 +61,19 @@ export function cursorIcon(sx: number, sy: number): TooltipIconSpec {
 }
 
 export function getCategoryInfo(category: number): { name: string; color: string } | null {
-  return CATEGORY_INFO[category] ?? null;
+  const info = CATEGORY_INFO[category];
+  return info ? { name: t(info.zh, info.en), color: info.color } : null;
 }
 
 // 可装配物品（鱼竿、弹弓等）上附件的原版叫法
 export function attachmentLabel(category: number | undefined): string {
   if (category === -21) {
-    return '鱼饵';
+    return t('鱼饵', 'Bait');
   }
   if (category === -22) {
-    return '浮漂';
+    return t('浮漂', 'Tackle');
   }
-  return '配件';
+  return t('配件', 'Attachment');
 }
 
 const TOOL_TYPES = new Set([
@@ -94,34 +96,34 @@ const WEAPON_TYPES = new Set(['MeleeWeapon', 'Weapon']);
 // 镰刀在游戏里不显示伤害与附魔
 const SCYTHE_IDS = new Set(['47', '53', '66']);
 
-// 附魔类名 -> 显示名称（原版 EnchantmentNames / 1_6_Strings 的中文文本）
-const ENCHANTMENT_NAMES: Record<string, string> = {
-  ArtfulEnchantment: '巧妙',
-  BugKillerEnchantment: '虫子杀手',
-  VampiricEnchantment: '吸血',
-  CrusaderEnchantment: '十字军',
-  HaymakerEnchantment: '干草',
-  PowerfulEnchantment: '强力',
-  EfficientToolEnchantment: '省力',
-  SwiftToolEnchantment: '迅捷',
-  ReachingToolEnchantment: '范围',
-  BottomlessEnchantment: '无底洞',
-  ShavingEnchantment: '木屑',
-  ArchaeologistEnchantment: '考古学家',
-  GenerousEnchantment: '丰富',
-  MasterEnchantment: '精通',
-  AutoHookEnchantment: '自动上钩',
-  PreservingEnchantment: '耐用',
-  FisherEnchantment: '捕鱼',
-  StarburstEnchantment: '星爆',
-  AttackEnchantment: '+{0} 攻击',
-  DefenseEnchantment: '+{0} 防御',
-  CritEnchantment: '+{0} 暴击率',
-  WeaponSpeedEnchantment: '+{0} 速度',
-  CritPowerEnchantment: '+{0} 暴击威力',
-  LightweightEnchantment: '-{0} 重量',
-  SlimeSlayerEnchantment: '史莱姆专杀',
-  SlimeGathererEnchantment: '史莱姆刮泥',
+// 附魔类名 -> 显示名称（原版 EnchantmentNames / 1_6_Strings 的中英文文本）
+const ENCHANTMENT_NAMES: Record<string, { zh: string; en: string }> = {
+  ArtfulEnchantment: { zh: '巧妙', en: 'Artful' },
+  BugKillerEnchantment: { zh: '虫子杀手', en: 'Bug Killer' },
+  VampiricEnchantment: { zh: '吸血', en: 'Vampiric' },
+  CrusaderEnchantment: { zh: '十字军', en: 'Crusader' },
+  HaymakerEnchantment: { zh: '干草', en: 'Haymaker' },
+  PowerfulEnchantment: { zh: '强力', en: 'Powerful' },
+  EfficientToolEnchantment: { zh: '省力', en: 'Efficient' },
+  SwiftToolEnchantment: { zh: '迅捷', en: 'Swift' },
+  ReachingToolEnchantment: { zh: '范围', en: 'Reaching' },
+  BottomlessEnchantment: { zh: '无底洞', en: 'Bottomless' },
+  ShavingEnchantment: { zh: '木屑', en: 'Shaving' },
+  ArchaeologistEnchantment: { zh: '考古学家', en: 'Archaeologist' },
+  GenerousEnchantment: { zh: '丰富', en: 'Generous' },
+  MasterEnchantment: { zh: '精通', en: 'Master' },
+  AutoHookEnchantment: { zh: '自动上钩', en: 'Auto-Hook' },
+  PreservingEnchantment: { zh: '耐用', en: 'Preserving' },
+  FisherEnchantment: { zh: '捕鱼', en: 'Fisher' },
+  StarburstEnchantment: { zh: '星爆', en: 'Starburst' },
+  AttackEnchantment: { zh: '+{0} 攻击', en: '+{0} Attack' },
+  DefenseEnchantment: { zh: '+{0} 防御', en: '+{0} Defense' },
+  CritEnchantment: { zh: '+{0} 暴击率', en: '+{0} Crit. Chance' },
+  WeaponSpeedEnchantment: { zh: '+{0} 速度', en: '+{0} Speed' },
+  CritPowerEnchantment: { zh: '+{0} 暴击威力', en: '+{0} Crit. Power' },
+  LightweightEnchantment: { zh: '-{0} 重量', en: '-{0} Weight' },
+  SlimeSlayerEnchantment: { zh: '史莱姆专杀', en: 'Slime Slayer' },
+  SlimeGathererEnchantment: { zh: '史莱姆刮泥', en: 'Slime Gatherer' },
 };
 
 // 次要附魔（紫色偏暗，使用 1.6 图标）
@@ -159,46 +161,46 @@ const FORGE_ENCHANTMENTS = new Set([
   'JadeEnchantment',
 ]);
 
-const WEAPON_TYPE_NAMES: Record<number, string> = {
-  1: '匕首',
-  2: '锤',
-  3: '剑',
-  0: '剑',
+const WEAPON_TYPE_NAMES: Record<number, { zh: string; en: string }> = {
+  1: { zh: '匕首', en: 'Dagger' },
+  2: { zh: '锤', en: 'Club' },
+  3: { zh: '剑', en: 'Sword' },
+  0: { zh: '剑', en: 'Sword' },
 };
 
 // 原版物品分类名称与分类颜色（Object.GetCategoryDisplayName / GetCategoryColor）
-const CATEGORY_INFO: Record<number, { name: string; color: string }> = {
-  [-97]: { name: '鞋类', color: '#000000' },
-  [-100]: { name: '服装', color: '#000000' },
-  [-96]: { name: '戒指', color: '#000000' },
-  [-99]: { name: '工具', color: '#000000' },
-  [-12]: { name: '矿物', color: 'rgb(110, 0, 90)' },
-  [-2]: { name: '矿物', color: 'rgb(110, 0, 90)' },
-  [-75]: { name: '蔬菜', color: 'rgb(0, 128, 0)' },
-  [-4]: { name: '鱼', color: 'rgb(0, 0, 139)' },
-  [-25]: { name: '菜品', color: 'rgb(220, 60, 0)' },
-  [-7]: { name: '菜品', color: 'rgb(220, 60, 0)' },
-  [-79]: { name: '水果', color: 'rgb(255, 20, 147)' },
-  [-74]: { name: '种子', color: 'rgb(165, 42, 42)' },
-  [-19]: { name: '化肥', color: 'rgb(112, 128, 144)' },
-  [-21]: { name: '鱼饵', color: 'rgb(139, 0, 0)' },
-  [-22]: { name: '钓具', color: 'rgb(0, 139, 139)' },
-  [-24]: { name: '装饰', color: 'rgb(150, 80, 190)' },
-  [-20]: { name: '垃圾', color: 'rgb(105, 105, 105)' },
-  [-27]: { name: '工匠物品', color: 'rgb(0, 155, 111)' },
-  [-26]: { name: '工匠物品', color: 'rgb(0, 155, 111)' },
-  [-8]: { name: '制造品', color: 'rgb(148, 61, 40)' },
-  [-18]: { name: '动物制品', color: 'rgb(255, 0, 100)' },
-  [-14]: { name: '动物制品', color: 'rgb(255, 0, 100)' },
-  [-6]: { name: '动物制品', color: 'rgb(255, 0, 100)' },
-  [-5]: { name: '动物制品', color: 'rgb(255, 0, 100)' },
-  [-80]: { name: '花', color: 'rgb(219, 54, 211)' },
-  [-28]: { name: '怪物战利品', color: 'rgb(50, 10, 70)' },
-  [-16]: { name: '资源', color: 'rgb(64, 102, 114)' },
-  [-15]: { name: '资源', color: 'rgb(64, 102, 114)' },
-  [-81]: { name: '采集品', color: 'rgb(10, 130, 50)' },
-  [-102]: { name: '书', color: 'rgb(85, 47, 27)' },
-  [-103]: { name: '技能书', color: 'rgb(122, 93, 39)' },
+const CATEGORY_INFO: Record<number, { zh: string; en: string; color: string }> = {
+  [-97]: { zh: '鞋类', en: 'Footwear', color: '#000000' },
+  [-100]: { zh: '服装', en: 'Clothes', color: '#000000' },
+  [-96]: { zh: '戒指', en: 'Ring', color: '#000000' },
+  [-99]: { zh: '工具', en: 'Tool', color: '#000000' },
+  [-12]: { zh: '矿物', en: 'Mineral', color: 'rgb(110, 0, 90)' },
+  [-2]: { zh: '矿物', en: 'Mineral', color: 'rgb(110, 0, 90)' },
+  [-75]: { zh: '蔬菜', en: 'Vegetable', color: 'rgb(0, 128, 0)' },
+  [-4]: { zh: '鱼', en: 'Fish', color: 'rgb(0, 0, 139)' },
+  [-25]: { zh: '菜品', en: 'Cooking', color: 'rgb(220, 60, 0)' },
+  [-7]: { zh: '菜品', en: 'Cooking', color: 'rgb(220, 60, 0)' },
+  [-79]: { zh: '水果', en: 'Fruit', color: 'rgb(255, 20, 147)' },
+  [-74]: { zh: '种子', en: 'Seed', color: 'rgb(165, 42, 42)' },
+  [-19]: { zh: '化肥', en: 'Fertilizer', color: 'rgb(112, 128, 144)' },
+  [-21]: { zh: '鱼饵', en: 'Bait', color: 'rgb(139, 0, 0)' },
+  [-22]: { zh: '钓具', en: 'Fishing Tackle', color: 'rgb(0, 139, 139)' },
+  [-24]: { zh: '装饰', en: 'Decor', color: 'rgb(150, 80, 190)' },
+  [-20]: { zh: '垃圾', en: 'Trash', color: 'rgb(105, 105, 105)' },
+  [-27]: { zh: '工匠物品', en: 'Artisan Goods', color: 'rgb(0, 155, 111)' },
+  [-26]: { zh: '工匠物品', en: 'Artisan Goods', color: 'rgb(0, 155, 111)' },
+  [-8]: { zh: '制造品', en: 'Crafting', color: 'rgb(148, 61, 40)' },
+  [-18]: { zh: '动物制品', en: 'Animal Product', color: 'rgb(255, 0, 100)' },
+  [-14]: { zh: '动物制品', en: 'Animal Product', color: 'rgb(255, 0, 100)' },
+  [-6]: { zh: '动物制品', en: 'Animal Product', color: 'rgb(255, 0, 100)' },
+  [-5]: { zh: '动物制品', en: 'Animal Product', color: 'rgb(255, 0, 100)' },
+  [-80]: { zh: '花', en: 'Flower', color: 'rgb(219, 54, 211)' },
+  [-28]: { zh: '怪物战利品', en: 'Monster Loot', color: 'rgb(50, 10, 70)' },
+  [-16]: { zh: '资源', en: 'Resource', color: 'rgb(64, 102, 114)' },
+  [-15]: { zh: '资源', en: 'Resource', color: 'rgb(64, 102, 114)' },
+  [-81]: { zh: '采集品', en: 'Forage', color: 'rgb(10, 130, 50)' },
+  [-102]: { zh: '书', en: 'Book', color: 'rgb(85, 47, 27)' },
+  [-103]: { zh: '技能书', en: 'Skill Book', color: 'rgb(122, 93, 39)' },
 };
 
 function hasEnchantment(enchantments: EnchantmentDto[], type: string): boolean {
@@ -208,11 +210,12 @@ function hasEnchantment(enchantments: EnchantmentDto[], type: string): boolean {
 function enchantmentName(entry: EnchantmentDto): string {
   const template = ENCHANTMENT_NAMES[entry.type];
   if (template) {
-    if (template.includes('{0}')) {
+    const text = t(template.zh, template.en);
+    if (text.includes('{0}')) {
       const value = entry.type === 'CritPowerEnchantment' ? entry.level * 25 : entry.level;
-      return template.replace('{0}', String(value));
+      return text.replace('{0}', String(value));
     }
-    return template;
+    return text;
   }
   return entry.type.replace(/Enchantment$/, '');
 }
@@ -253,7 +256,7 @@ function weaponStats(item: TooltipSourceItem, enchantments: EnchantmentDto[]): T
 
   stats.push({
     icon: cursorIcon(120, 428),
-    text: `${min}-${max} 伤害`,
+    text: t(`${min}-${max} 伤害`, `${min} - ${max} Damage`),
     tone: hasEnchantment(enchantments, 'RubyEnchantment') ? 'accent' : 'normal',
   });
 
@@ -264,7 +267,7 @@ function weaponStats(item: TooltipSourceItem, enchantments: EnchantmentDto[]): T
     const danger = (type === 2 && speed < -8) || (type !== 2 && speed < 0);
     stats.push({
       icon: cursorIcon(130, 428),
-      text: `${sign}${Math.trunc(delta / 2)} 速度`,
+      text: t(`${sign}${Math.trunc(delta / 2)} 速度`, `${sign}${Math.trunc(delta / 2)} Speed`),
       tone: danger ? 'danger' : hasEnchantment(enchantments, 'EmeraldEnchantment') ? 'accent' : 'normal',
     });
   }
@@ -272,7 +275,7 @@ function weaponStats(item: TooltipSourceItem, enchantments: EnchantmentDto[]): T
   if (addedDefense > 0) {
     stats.push({
       icon: cursorIcon(110, 428),
-      text: `+${addedDefense} 防御`,
+      text: t(`+${addedDefense} 防御`, `+${addedDefense} Defense`),
       tone: hasEnchantment(enchantments, 'TopazEnchantment') ? 'accent' : 'normal',
     });
   }
@@ -284,7 +287,7 @@ function weaponStats(item: TooltipSourceItem, enchantments: EnchantmentDto[]): T
   if (chance / 0.02 >= 1.1) {
     stats.push({
       icon: cursorIcon(40, 428),
-      text: `+${Math.round((chance - 0.001) / 0.02)} 暴击率`,
+      text: t(`+${Math.round((chance - 0.001) / 0.02)} 暴击率`, `+${Math.round((chance - 0.001) / 0.02)} Crit. Chance`),
       tone: hasEnchantment(enchantments, 'AquamarineEnchantment') ? 'accent' : 'normal',
     });
   }
@@ -292,7 +295,10 @@ function weaponStats(item: TooltipSourceItem, enchantments: EnchantmentDto[]): T
   if ((critMultiplier - 3) / 0.02 >= 1) {
     stats.push({
       icon: cursorIcon(160, 428),
-      text: `+${Math.trunc((critMultiplier - 3) / 0.02)} 暴击威力`,
+      text: t(
+        `+${Math.trunc((critMultiplier - 3) / 0.02)} 暴击威力`,
+        `+${Math.trunc((critMultiplier - 3) / 0.02)} Crit. Power`,
+      ),
       tone: hasEnchantment(enchantments, 'JadeEnchantment') ? 'accent' : 'normal',
     });
   }
@@ -303,7 +309,7 @@ function weaponStats(item: TooltipSourceItem, enchantments: EnchantmentDto[]): T
     const sign = diff > defaultKnockback ? '+' : '';
     stats.push({
       icon: cursorIcon(70, 428),
-      text: `${sign}${diff} 重量`,
+      text: t(`${sign}${diff} 重量`, `${sign}${diff} Weight`),
       tone: hasEnchantment(enchantments, 'AmethystEnchantment') ? 'accent' : 'normal',
     });
   }
@@ -332,18 +338,23 @@ function weaponEnchantmentInfo(item: TooltipSourceItem, enchantments: Enchantmen
   const hasDiamond = hasEnchantment(enchantments, 'DiamondEnchantment');
   let forged: string | null = null;
   if (forgeLevels > 0) {
-    forged = `已锻造${forgeLevels < maxForges && !hasDiamond ? ` (${forgeLevels}/${maxForges})` : ''}`;
+    const suffix = forgeLevels < maxForges && !hasDiamond ? ` (${forgeLevels}/${maxForges})` : '';
+    forged = `${t('已锻造', 'Forged')}${suffix}`;
   }
 
   let galaxyForged: string | null = null;
   if (galaxyLevel > 0) {
-    galaxyForged = `银河之魂${galaxyLevel < 3 ? ` (${galaxyLevel}/3)` : ''}`;
+    galaxyForged = `${t('银河之魂', 'Soul')}${galaxyLevel < 3 ? ` (${galaxyLevel}/3)` : ''}`;
   }
 
   let diamondForge: string | null = null;
   const last = enchantments[enchantments.length - 1];
   if (last && last.type === 'DiamondEnchantment') {
-    diamondForge = `+${maxForges - forgeLevels} 个随机锻造效果`;
+    const remaining = maxForges - forgeLevels;
+    diamondForge = t(
+      `+${remaining} 个随机锻造效果`,
+      remaining === 1 ? `+${remaining} Random Forge` : `+${remaining} Random Forges`,
+    );
   }
 
   const lines: TooltipEnchantLine[] = [];
@@ -370,12 +381,12 @@ function formatDuration(ms: number): string {
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;
   if (minutes > 0 && seconds > 0) {
-    return `${minutes}分${seconds}秒`;
+    return t(`${minutes}分${seconds}秒`, `${minutes}m ${seconds}s`);
   }
   if (minutes > 0) {
-    return `${minutes}分钟`;
+    return t(`${minutes}分钟`, `${minutes}m`);
   }
-  return `${seconds}秒`;
+  return t(`${seconds}秒`, `${seconds}s`);
 }
 
 // 食物恢复量与增益效果（原版 Object.staminaRecoveredOnConsumption 与 BuffEffects.ToLegacyAttributeFormat）
@@ -415,13 +426,13 @@ function foodInfo(
     if (stamina > 0) {
       stats.push({
         icon: cursorIcon(0, 428),
-        text: stamina >= 999 ? '100%' : `+${stamina} 能量`,
+        text: stamina >= 999 ? '100%' : t(`+${stamina} 能量`, `+${stamina} Energy`),
       });
     }
     if (health > 0) {
       stats.push({
         icon: cursorIcon(0, 438),
-        text: health >= 999 ? '100%' : `+${health} 生命值`,
+        text: health >= 999 ? '100%' : t(`+${health} 生命值`, `+${health} Health`),
       });
     }
   }
@@ -434,22 +445,22 @@ function foodInfo(
     if (!attrs) {
       continue;
     }
-    const rows: Array<[keyof BuffAttributesData, string, number]> = [
-      ['FarmingLevel', '耕种', 10],
-      ['FishingLevel', '钓鱼', 20],
-      ['MiningLevel', '采矿', 30],
-      ['LuckLevel', '运气', 50],
-      ['ForagingLevel', '采集', 60],
-      ['MaxStamina', '最大能量', 80],
-      ['MagneticRadius', '磁性', 90],
-      ['Speed', '速度', 100],
-      ['Defense', '防御', 110],
-      ['Attack', '攻击', 120],
+    const rows: Array<[keyof BuffAttributesData, string, string, number]> = [
+      ['FarmingLevel', '耕种', 'Farming', 10],
+      ['FishingLevel', '钓鱼', 'Fishing', 20],
+      ['MiningLevel', '采矿', 'Mining', 30],
+      ['LuckLevel', '运气', 'Luck', 50],
+      ['ForagingLevel', '采集', 'Foraging', 60],
+      ['MaxStamina', '最大能量', 'Max Energy', 80],
+      ['MagneticRadius', '磁性', 'Magnetism', 90],
+      ['Speed', '速度', 'Speed', 100],
+      ['Defense', '防御', 'Defense', 110],
+      ['Attack', '攻击', 'Attack', 120],
     ];
-    for (const [key, label, iconX] of rows) {
+    for (const [key, zhLabel, enLabel, iconX] of rows) {
       const value = attrs[key];
       if (typeof value === 'number' && value !== 0) {
-        buffs.push({ icon: cursorIcon(iconX, 428), text: `${formatBuffValue(value)} ${label}` });
+        buffs.push({ icon: cursorIcon(iconX, 428), text: `${formatBuffValue(value)} ${t(zhLabel, enLabel)}` });
       }
     }
     if (typeof buff.Duration === 'number' && buff.Duration > maxDuration && buff.Duration !== -2) {
@@ -484,11 +495,15 @@ export function buildTooltipExtras(
 
   if (WEAPON_TYPES.has(item.type)) {
     if (SCYTHE_IDS.has(item.itemId)) {
-      extras.categoryName = '工具';
+      extras.categoryName = t('工具', 'Tool');
       return extras;
     }
     const type = item.weaponType ?? 3;
-    extras.categoryName = `${weaponItemLevel(item)} 级${WEAPON_TYPE_NAMES[type] ?? '剑'}`;
+    const typeName = WEAPON_TYPE_NAMES[type] ?? WEAPON_TYPE_NAMES[3];
+    extras.categoryName = t(
+      `${weaponItemLevel(item)} 级${typeName.zh}`,
+      `Level ${weaponItemLevel(item)} ${typeName.en}`,
+    );
     extras.stats = weaponStats(item, enchantments);
     const info = weaponEnchantmentInfo(item, enchantments);
     extras.forged = info.forged;
@@ -499,7 +514,7 @@ export function buildTooltipExtras(
   }
 
   if (TOOL_TYPES.has(item.type)) {
-    extras.categoryName = '工具';
+    extras.categoryName = t('工具', 'Tool');
     const lines: TooltipEnchantLine[] = [];
     for (const entry of enchantments) {
       if (HIDDEN_ENCHANTMENTS.has(entry.type)) {
@@ -512,18 +527,18 @@ export function buildTooltipExtras(
   }
 
   if (item.type === 'Ring') {
-    extras.categoryName = '戒指';
+    extras.categoryName = t('戒指', 'Ring');
     return extras;
   }
   if (item.type === 'Boots') {
-    extras.categoryName = '鞋类';
+    extras.categoryName = t('鞋类', 'Footwear');
     return extras;
   }
   if (item.type === 'Hat') {
     return extras;
   }
   if (item.type === 'Clothing' || item.type === 'Shirt' || item.type === 'Pants') {
-    extras.categoryName = '服装';
+    extras.categoryName = t('服装', 'Clothes');
     return extras;
   }
 
@@ -531,7 +546,7 @@ export function buildTooltipExtras(
   const category = item.category ?? 0;
   const info = CATEGORY_INFO[category];
   if (info) {
-    extras.categoryName = info.name;
+    extras.categoryName = t(info.zh, info.en);
     extras.categoryColor = info.color;
   }
 

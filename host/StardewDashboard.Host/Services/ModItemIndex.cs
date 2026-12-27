@@ -583,8 +583,11 @@ public static class ModItemIndex
             return result;
         }
 
-        // 先加载英文默认文本，再用中文覆盖
-        foreach (var candidate in new[] { "default.json", "zh.json", "zh-CN.json" })
+        // 英文界面只加载英文默认文本；中文界面先加载英文默认文本，再用中文覆盖
+        var candidates = UiText.IsEnglish
+            ? new[] { "default.json" }
+            : new[] { "default.json", "zh.json", "zh-CN.json" };
+        foreach (var candidate in candidates)
         {
             var file = Path.Combine(dir, candidate);
             if (!File.Exists(file))

@@ -1,3 +1,4 @@
+import { isEnglish, langFile } from './i18n';
 import { loadXnbJson } from './xnb';
 
 export interface ItemLike {
@@ -95,6 +96,20 @@ const PRESERVE_FALLBACK_NAMES: Record<string, string> = {
   SpecificBait: '{0}鱼饵',
 };
 
+const PRESERVE_FALLBACK_NAMES_EN: Record<string, string> = {
+  Wine: '{0} Wine',
+  Jelly: '{0} Jelly',
+  Juice: '{0} Juice',
+  Pickles: 'Pickled {0}',
+  Roe: '{0} Roe',
+  AgedRoe: 'Aged {0} Roe',
+  DriedFruit: 'Dried {0}',
+  DriedMushrooms: 'Dried Mushrooms',
+  SmokedFish: 'Smoked {0}',
+  Honey: '{0} Honey',
+  SpecificBait: '{0} Bait',
+};
+
 const EGG_ID_NAMES: Record<string, string> = {
   '176': 'WhiteEgg',
   '180': 'BrownEgg',
@@ -152,15 +167,15 @@ export function loadItemNames(): Promise<Record<string, string>> {
   if (!cache) {
     cache = (async () => {
       const files = [
-        'Strings/Objects.zh-CN.xnb',
-        'Strings/BigCraftables.zh-CN.xnb',
-        'Strings/Weapons.zh-CN.xnb',
-        'Strings/Tools.zh-CN.xnb',
-        'Strings/Furniture.zh-CN.xnb',
-        'Strings/Shirts.zh-CN.xnb',
-        'Strings/Pants.zh-CN.xnb',
-        'Strings/1_6_Strings.zh-CN.xnb',
-      ];
+        'Strings/Objects.xnb',
+        'Strings/BigCraftables.xnb',
+        'Strings/Weapons.xnb',
+        'Strings/Tools.xnb',
+        'Strings/Furniture.xnb',
+        'Strings/Shirts.xnb',
+        'Strings/Pants.xnb',
+        'Strings/1_6_Strings.xnb',
+      ].map((file) => langFile(file));
       const sources = await Promise.all(
         files.map((file) =>
           loadXnbJson<Record<string, string>>(file).catch(() => ({}) as Record<string, string>),
@@ -248,8 +263,8 @@ function lookupName(item: ItemLike, dict: Record<string, string>): string | null
   const normRaw = normalizeRaw(raw);
   const type = item.type ?? '';
 
-  // 1. 手工覆盖
-  const override = OVERRIDES[raw] ?? OVERRIDE_NORM.get(normRaw);
+  // 1. 手工覆盖（仅中文界面使用）
+  const override = isEnglish() ? undefined : OVERRIDES[raw] ?? OVERRIDE_NORM.get(normRaw);
   if (override) {
     return override;
   }
@@ -262,8 +277,8 @@ function lookupName(item: ItemLike, dict: Record<string, string>): string | null
       const baseItem: ItemLike = { ...item, name: baseRaw, preserve: '', type: 'Object', bigCraftable: false };
       const baseTranslated = lookupName(baseItem, dict);
       if (baseTranslated && baseTranslated !== baseRaw) {
-        const template =
-          low.get(`${preserve.toLowerCase()}_flavored_name`) ?? PRESERVE_FALLBACK_NAMES[preserve];
+        const fallback = isEnglish() ? PRESERVE_FALLBACK_NAMES_EN[preserve] : PRESERVE_FALLBACK_NAMES[preserve];
+        const template = low.get(`${preserve.toLowerCase()}_flavored_name`) ?? fallback;
         if (template) {
           return template.replace('{0}', baseTranslated);
         }
@@ -344,7 +359,7 @@ function lookupDescription(item: ItemLike, dict: Record<string, string>): string
   const normRaw = normalizeRaw(raw);
   const type = item.type ?? '';
 
-  const override = DESCRIPTION_OVERRIDES[raw] ?? DESC_OVERRIDE_NORM.get(normRaw);
+  const override = isEnglish() ? undefined : DESCRIPTION_OVERRIDES[raw] ?? DESC_OVERRIDE_NORM.get(normRaw);
   if (override) {
     return override;
   }

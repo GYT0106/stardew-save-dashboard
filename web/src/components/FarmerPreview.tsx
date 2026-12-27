@@ -12,6 +12,7 @@ import {
   walkFrames,
 } from '../lib/farmer/render';
 import type { FarmerData } from '../lib/save';
+import { t } from '../lib/i18n';
 
 interface FarmerPreviewProps {
   farmer: FarmerData;
@@ -19,10 +20,10 @@ interface FarmerPreviewProps {
 }
 
 const FACING_OPTIONS = [
-  { value: FACING_DOWN, label: '正面' },
-  { value: FACING_RIGHT, label: '右侧' },
-  { value: FACING_UP, label: '背面' },
-  { value: FACING_LEFT, label: '左侧' },
+  { value: FACING_DOWN, zh: '正面', en: 'Front' },
+  { value: FACING_RIGHT, zh: '右侧', en: 'Right' },
+  { value: FACING_UP, zh: '背面', en: 'Back' },
+  { value: FACING_LEFT, zh: '左侧', en: 'Left' },
 ];
 
 export function FarmerPreview({ farmer, assets }: FarmerPreviewProps) {
@@ -73,7 +74,7 @@ export function FarmerPreview({ farmer, assets }: FarmerPreviewProps) {
               className={`btn small${facing === option.value ? ' active' : ''}`}
               onClick={() => setFacing(option.value)}
             >
-              {option.label}
+              {t(option.zh, option.en)}
             </button>
           ))}
           <button
@@ -81,7 +82,7 @@ export function FarmerPreview({ farmer, assets }: FarmerPreviewProps) {
             className={`btn small${walking ? ' active' : ''}`}
             onClick={() => setWalking((current) => !current)}
           >
-            {walking ? '停止' : '行走'}
+            {walking ? t('停止', 'Stop') : t('行走', 'Walk')}
           </button>
         </div>
       </div>
@@ -96,7 +97,7 @@ export function FarmerPreview({ farmer, assets }: FarmerPreviewProps) {
           ))}
         </dl>
       ) : (
-        <p className="hint">正在加载游戏贴图…</p>
+        <p className="hint">{t('正在加载游戏贴图…', 'Loading game sprites…')}</p>
       )}
     </>
   );

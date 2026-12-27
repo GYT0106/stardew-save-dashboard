@@ -8,6 +8,7 @@ import {
   type TooltipIconSpec,
   type TooltipStatLine,
 } from '../lib/itemTooltip';
+import { isEnglish, t } from '../lib/i18n';
 import { loadTexture } from '../lib/xnb';
 
 export interface TooltipItem {
@@ -45,11 +46,11 @@ const QUALITY_CLASS: Record<number, string> = {
   4: 'q4',
 };
 
-const QUALITY_LABEL: Record<number, string> = {
-  1: '银星',
-  2: '金星',
-  3: '铱星',
-  4: '铱星',
+const QUALITY_LABEL: Record<number, { zh: string; en: string }> = {
+  1: { zh: '银星', en: 'Silver' },
+  2: { zh: '金星', en: 'Gold' },
+  3: { zh: '铱星', en: 'Iridium' },
+  4: { zh: '铱星', en: 'Iridium' },
 };
 
 // 原版提示里的小图标（取自游戏 LooseSprites 光标贴图）
@@ -140,7 +141,12 @@ export function ItemTooltip({ tooltip }: { tooltip: TooltipState | null }) {
         className={`item-tooltip-name${item.quality > 0 ? ` ${QUALITY_CLASS[item.quality] ?? 'q1'}` : ''}`}
       >
         {item.name}
-        {item.quality > 0 ? `（${QUALITY_LABEL[item.quality] ?? ''}）` : ''}
+        {item.quality > 0
+          ? t(
+              `（${QUALITY_LABEL[item.quality]?.zh ?? ''}）`,
+              ` (${QUALITY_LABEL[item.quality]?.en ?? ''})`,
+            )
+          : ''}
       </div>
       {item.categoryName ? (
         <div className="item-tooltip-category" style={item.categoryColor ? { color: item.categoryColor } : undefined}>
@@ -194,7 +200,7 @@ export function ItemTooltip({ tooltip }: { tooltip: TooltipState | null }) {
       ) : (
         <div className="item-tooltip-meta">
           ×{item.stack}
-          {item.nameEn && item.nameEn !== item.name ? ` · ${item.nameEn}` : ''}
+          {isEnglish() && item.nameEn && item.nameEn !== item.name ? ` · ${item.nameEn}` : ''}
         </div>
       )}
     </div>,
