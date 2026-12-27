@@ -10,6 +10,7 @@ import { ItemIcon } from './ItemIcon';
 import { ItemTooltip, type TooltipItem, type TooltipState } from './ItemTooltip';
 import { LocationMap, type MapChest } from './LocationMap';
 import { Panel } from './Panel';
+import { QualityStar } from './QualityStar';
 
 interface ChestPanelProps {
   saveId: string;
@@ -31,6 +32,7 @@ interface DisplayItem {
   preservedParentSheetIndex: number;
   description: string;
   modItem: ModItemDto | null;
+  ammo: { name: string; stack: number } | null;
 }
 
 interface DisplayChest {
@@ -55,13 +57,6 @@ const CHEST_KIND_LABEL: Record<string, string> = {
   BigChest: '大箱子',
   'Mini-Fridge': '迷你冰箱',
   冰箱: '冰箱',
-};
-
-const QUALITY_CLASS: Record<number, string> = {
-  1: 'q1',
-  2: 'q2',
-  3: 'q3',
-  4: 'q4',
 };
 
 const CHEST_SLOT_COUNT = 36;
@@ -103,6 +98,7 @@ function toTooltipItem(item: DisplayItem): TooltipItem {
     description: item.description,
     stack: item.stack,
     quality: item.quality,
+    ammo: item.ammo,
   };
 }
 
@@ -129,10 +125,12 @@ function ItemSlot({
       onMouseLeave={() => onLeave?.()}
     >
       <ItemIcon item={item} modItem={item.modItem} />
-      {item.quality > 0 ? (
-        <span className={`quality-star ${QUALITY_CLASS[item.quality] ?? 'q1'}`}>★</span>
+      {item.quality > 0 ? <QualityStar quality={item.quality} /> : null}
+      {item.ammo ? (
+        <span className="slot-count">{item.ammo.stack}</span>
+      ) : item.stack > 1 ? (
+        <span className="slot-count">{item.stack}</span>
       ) : null}
-      {item.stack > 1 ? <span className="slot-count">{item.stack}</span> : null}
     </div>
   );
 }
@@ -236,6 +234,25 @@ export function ChestPanel({ saveId, whichFarm, houseUpgradeLevel = 0 }: ChestPa
           names,
           modItems,
         );
+        // 弹弓装载的弹药（原版在物品栏格子右下角显示弹药数量）
+        const attachment = item.attachments?.find((entry) => entry && (entry.name || entry.itemId));
+        let ammo: { name: string; stack: number } | null = null;
+        if (attachment && item.type === 'Slingshot') {
+          const ammoResolved = resolveItemDisplay(
+            {
+              name: attachment.name,
+              type: attachment.type,
+              itemId: attachment.itemId,
+              parentSheetIndex: attachment.parentSheetIndex,
+              bigCraftable: attachment.bigCraftable,
+              preserve: attachment.preserve,
+              preservedParentSheetIndex: attachment.preservedParentSheetIndex,
+            },
+            names,
+            modItems,
+          );
+          ammo = { name: ammoResolved.name, stack: attachment.stack };
+        }
         return {
           type: item.type,
           name: resolved.name,
@@ -250,6 +267,7 @@ export function ChestPanel({ saveId, whichFarm, houseUpgradeLevel = 0 }: ChestPa
           preservedParentSheetIndex: item.preservedParentSheetIndex,
           description: resolved.description,
           modItem: resolved.modItem,
+          ammo,
         };
       }),
       totalStack: chest.items.reduce((total, item) => total + item.stack, 0),
@@ -424,10 +442,12 @@ export function ChestPanel({ saveId, whichFarm, houseUpgradeLevel = 0 }: ChestPa
                         onMouseLeave={handleLeave}
                       >
                         <ItemIcon item={item} modItem={item.modItem} />
-                        {item.quality > 0 ? (
-                          <span className={`quality-star ${QUALITY_CLASS[item.quality] ?? 'q1'}`}>★</span>
+                        {item.quality > 0 ? <QualityStar quality={item.quality} /> : null}
+                        {item.ammo ? (
+                          <span className="slot-count">{item.ammo.stack}</span>
+                        ) : item.stack > 1 ? (
+                          <span className="slot-count">{item.stack}</span>
                         ) : null}
-                        {item.stack > 1 ? <span className="slot-count">{item.stack}</span> : null}
                       </span>
                     ))}
                     {preview.length > 8 ? <span className="chest-card-more">+{preview.length - 8}</span> : null}

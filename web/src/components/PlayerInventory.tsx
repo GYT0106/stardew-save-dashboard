@@ -6,6 +6,7 @@ import { loadItemNames } from '../lib/itemNames';
 import { loadModItemsLower } from '../lib/modItems';
 import { ItemIcon } from './ItemIcon';
 import { ItemTooltip, type TooltipState } from './ItemTooltip';
+import { QualityStar } from './QualityStar';
 
 interface PlayerInventoryProps {
   saveId: string;
@@ -25,14 +26,8 @@ interface DisplaySlot {
   preservedParentSheetIndex: number;
   description: string;
   modItem: ModItemDto | null;
+  ammo: { name: string; stack: number } | null;
 }
-
-const QUALITY_CLASS: Record<number, string> = {
-  1: 'q1',
-  2: 'q2',
-  3: 'q3',
-  4: 'q4',
-};
 
 export function PlayerInventory({ saveId }: PlayerInventoryProps) {
   const [open, setOpen] = useState(false);
@@ -122,6 +117,25 @@ export function PlayerInventory({ saveId }: PlayerInventoryProps) {
         names,
         modItems,
       );
+      // 弹弓装载的弹药（原版在物品栏格子右下角显示弹药数量）
+      const attachment = slot.attachments?.find((entry) => entry && (entry.name || entry.itemId));
+      let ammo: { name: string; stack: number } | null = null;
+      if (attachment && slot.type === 'Slingshot') {
+        const ammoResolved = resolveItemDisplay(
+          {
+            name: attachment.name,
+            type: attachment.type,
+            itemId: attachment.itemId,
+            parentSheetIndex: attachment.parentSheetIndex,
+            bigCraftable: attachment.bigCraftable,
+            preserve: attachment.preserve,
+            preservedParentSheetIndex: attachment.preservedParentSheetIndex,
+          },
+          names,
+          modItems,
+        );
+        ammo = { name: ammoResolved.name, stack: attachment.stack };
+      }
       return {
         type: slot.type,
         name: resolved.name,
@@ -136,6 +150,7 @@ export function PlayerInventory({ saveId }: PlayerInventoryProps) {
         preservedParentSheetIndex: slot.preservedParentSheetIndex,
         description: resolved.description,
         modItem: resolved.modItem,
+        ammo,
       };
     });
   }, [data, names, modItems]);
@@ -150,6 +165,7 @@ export function PlayerInventory({ saveId }: PlayerInventoryProps) {
         description: item.description,
         stack: item.stack,
         quality: item.quality,
+        ammo: item.ammo,
       },
       x,
       y,
@@ -216,12 +232,12 @@ export function PlayerInventory({ saveId }: PlayerInventoryProps) {
                         {slot ? (
                           <>
                             <ItemIcon item={slot} modItem={slot.modItem} />
-                            {slot.quality > 0 ? (
-                              <span className={`quality-star ${QUALITY_CLASS[slot.quality] ?? 'q1'}`}>
-                                ★
-                              </span>
+                            {slot.quality > 0 ? <QualityStar quality={slot.quality} /> : null}
+                            {slot.ammo ? (
+                              <span className="slot-count">{slot.ammo.stack}</span>
+                            ) : slot.stack > 1 ? (
+                              <span className="slot-count">{slot.stack}</span>
                             ) : null}
-                            {slot.stack > 1 ? <span className="slot-count">{slot.stack}</span> : null}
                           </>
                         ) : null}
                       </div>

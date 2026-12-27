@@ -6,6 +6,7 @@ export interface TooltipItem {
   description: string;
   stack: number;
   quality: number;
+  ammo?: { name: string; stack: number } | null;
 }
 
 export interface TooltipState {
@@ -52,6 +53,11 @@ export function ItemTooltip({ tooltip }: { tooltip: TooltipState | null }) {
         ×{item.stack}
         {item.nameEn && item.nameEn !== item.name ? ` · ${item.nameEn}` : ''}
       </div>
+      {item.ammo ? (
+        <div className="item-tooltip-meta">
+          弹药：{item.ammo.name} ×{item.ammo.stack}
+        </div>
+      ) : null}
     </div>,
     document.body,
   );

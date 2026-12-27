@@ -47,6 +47,7 @@ export interface ChestItemDto {
   bigCraftable: boolean;
   preserve: string;
   preservedParentSheetIndex: number;
+  attachments?: InventoryItemDto[];
 }
 
 export interface ChestDto {
@@ -102,6 +103,7 @@ export interface InventoryItemDto {
   bigCraftable: boolean;
   preserve: string;
   preservedParentSheetIndex: number;
+  attachments?: InventoryItemDto[];
 }
 
 export interface ModItemDto {

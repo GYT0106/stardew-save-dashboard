@@ -14,6 +14,7 @@ public sealed class ChestItemDto
     public bool BigCraftable { get; set; }
     public string Preserve { get; set; } = string.Empty;
     public int PreservedParentSheetIndex { get; set; } = -1;
+    public List<InventoryItemDto> Attachments { get; set; } = new();
 }
 
 public sealed class ChestDto
@@ -40,6 +41,7 @@ public sealed class InventoryItemDto
     public bool BigCraftable { get; set; }
     public string Preserve { get; set; } = string.Empty;
     public int PreservedParentSheetIndex { get; set; } = -1;
+    public List<InventoryItemDto> Attachments { get; set; } = new();
 }
 
 public sealed class InventoryDto
@@ -127,6 +129,7 @@ public static class SaveInspector
                         BigCraftable = string.Equals((string?)item.Element("bigCraftable"), "true", StringComparison.OrdinalIgnoreCase),
                         Preserve = (string?)item.Element("preserve") ?? string.Empty,
                         PreservedParentSheetIndex = ParseInt((string?)item.Element("preservedParentSheetIndex"), -1),
+                        Attachments = ReadAttachments(item),
                     });
                 }
             }
@@ -176,10 +179,53 @@ public static class SaveInspector
                 BigCraftable = string.Equals((string?)item.Element("bigCraftable"), "true", StringComparison.OrdinalIgnoreCase),
                 Preserve = (string?)item.Element("preserve") ?? string.Empty,
                 PreservedParentSheetIndex = ParseInt((string?)item.Element("preservedParentSheetIndex"), -1),
+                Attachments = ReadAttachments(item),
             });
         }
 
         return result;
+    }
+
+    // 工具/武器的配件槽（如弹弓内装载的弹药、鱼竿的鱼饵与浮标）
+    private static List<InventoryItemDto> ReadAttachments(XElement item)
+    {
+        var list = new List<InventoryItemDto>();
+        var attachments = item.Element("attachments");
+        if (attachments is null)
+        {
+            return list;
+        }
+
+        foreach (var attachment in attachments.Elements())
+        {
+            if (string.Equals((string?)attachment.Attribute(XName.Get("nil", XsiNamespace)), "true", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var name = (string?)attachment.Element("name") ?? string.Empty;
+            var itemId = (string?)attachment.Element("itemId") ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(name) && string.IsNullOrWhiteSpace(itemId))
+            {
+                continue;
+            }
+
+            list.Add(new InventoryItemDto
+            {
+                Type = (string?)attachment.Attribute(XName.Get("type", XsiNamespace)) ?? attachment.Name.LocalName,
+                Name = name,
+                ItemId = itemId,
+                ParentSheetIndex = ParseInt((string?)attachment.Element("parentSheetIndex"), -1),
+                MenuIndex = ParseInt((string?)attachment.Element("indexOfMenuItemView"), -1),
+                Stack = Math.Max(1, ParseInt((string?)attachment.Element("stack"), 1)),
+                Quality = ParseInt((string?)attachment.Element("quality")),
+                BigCraftable = string.Equals((string?)attachment.Element("bigCraftable"), "true", StringComparison.OrdinalIgnoreCase),
+                Preserve = (string?)attachment.Element("preserve") ?? string.Empty,
+                PreservedParentSheetIndex = ParseInt((string?)attachment.Element("preservedParentSheetIndex"), -1),
+            });
+        }
+
+        return list;
     }
 
     public static List<FarmBuildingDto> ReadFarmBuildings(string mainFile)
