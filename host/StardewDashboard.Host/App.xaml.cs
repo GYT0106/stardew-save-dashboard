@@ -26,6 +26,8 @@ public partial class App : Application
             return;
         }
 
+        _server.ExitRequested = () => Dispatcher.BeginInvoke(new Action(() => Shutdown(0)));
+
         var args = Environment.GetCommandLineArgs();
         if (args.Any(arg => arg.Equals("--server-only", StringComparison.OrdinalIgnoreCase)))
         {

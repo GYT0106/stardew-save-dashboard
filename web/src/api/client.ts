@@ -218,6 +218,28 @@ export async function openExternalUrl(url: string): Promise<boolean> {
   return res.ok;
 }
 
+export interface InstallUpdateResponse {
+  ok: boolean;
+  error?: string | null;
+}
+
+export async function installUpdate(url: string): Promise<InstallUpdateResponse> {
+  try {
+    const res = await fetch(`/api/update/install?url=${encodeURIComponent(url)}`, { method: 'POST' });
+    if (!res.ok) {
+      try {
+        const data = (await res.json()) as { error?: string };
+        return { ok: false, error: data.error ?? `HTTP ${res.status}` };
+      } catch {
+        return { ok: false, error: `HTTP ${res.status}` };
+      }
+    }
+    return (await res.json()) as InstallUpdateResponse;
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  }
+}
+
 export function modAssetUrl(path: string): string {
   return `/api/modasset?path=${encodeURIComponent(path)}`;
 }

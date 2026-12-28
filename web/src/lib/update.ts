@@ -2,6 +2,7 @@ import { checkForUpdate, type UpdateCheckResponse } from '../api/client';
 
 const ENABLED_KEY = 'sdv-update-check-enabled';
 const LAST_CHECK_KEY = 'sdv-update-last-check';
+const SKIPPED_VERSION_KEY = 'sdv-update-skipped-version';
 
 function localDateKey(date = new Date()): string {
   const year = date.getFullYear();
@@ -26,7 +27,26 @@ export function setUpdateCheckEnabled(enabled: boolean): void {
   }
 }
 
-// 每天首次启动只检查一次；有新版本时返回版本信息
+export function skipVersion(version: string): void {
+  try {
+    localStorage.setItem(SKIPPED_VERSION_KEY, version);
+  } catch {
+    // ignore
+  }
+}
+
+export function isVersionSkipped(version: string | null | undefined): boolean {
+  if (!version) {
+    return false;
+  }
+  try {
+    return localStorage.getItem(SKIPPED_VERSION_KEY) === version;
+  } catch {
+    return false;
+  }
+}
+
+// 每天首次启动只检查一次；有新版本且未被忽略时返回版本信息
 export async function checkDailyUpdate(): Promise<UpdateCheckResponse | null> {
   if (!isUpdateCheckEnabled()) {
     return null;
@@ -42,7 +62,10 @@ export async function checkDailyUpdate(): Promise<UpdateCheckResponse | null> {
 
   try {
     const result = await checkForUpdate();
-    return result.hasUpdate ? result : null;
+    if (!result.hasUpdate || isVersionSkipped(result.latestVersion)) {
+      return null;
+    }
+    return result;
   } catch {
     return null;
   }

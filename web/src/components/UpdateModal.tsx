@@ -1,44 +1,76 @@
 import { useState } from 'react';
-import { openExternalUrl, type UpdateCheckResponse } from '../api/client';
+import { installUpdate, type UpdateCheckResponse } from '../api/client';
 import { t } from '../lib/i18n';
+import { skipVersion } from '../lib/update';
 import { ModalShell } from './EditModals';
 
 export function UpdateModal({ info, onClose }: { info: UpdateCheckResponse; onClose: () => void }) {
-  const [opening, setOpening] = useState(false);
+  const [installing, setInstalling] = useState(false);
+  const [done, setDone] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const latest = info.latestVersion ?? '';
   const notes = (info.releaseNotes ?? '').trim();
   const targetUrl = info.downloadUrl ?? info.releaseUrl ?? '';
 
-  const handleDownload = async (): Promise<void> => {
-    if (!targetUrl) {
+  const handleIgnore = (): void => {
+    if (latest) {
+      skipVersion(latest);
+    }
+    onClose();
+  };
+
+  const handleInstall = async (): Promise<void> => {
+    if (!targetUrl || installing) {
       return;
     }
-    setOpening(true);
-    await openExternalUrl(targetUrl);
-    setOpening(false);
+    setInstalling(true);
+    setError(null);
+    const result = await installUpdate(targetUrl);
+    if (!result.ok) {
+      setInstalling(false);
+      setError(result.error ?? t('更新失败，请稍后重试', 'Update failed. Please try again later.'));
+      return;
+    }
+    setDone(true);
   };
 
   return (
     <ModalShell
       title={t('发现新版本', 'New Version Available')}
       subtitle={t(`当前版本 v${info.currentVersion}，最新版本 v${latest}`, `Current v${info.currentVersion}, latest v${latest}`)}
-      onClose={onClose}
+      onClose={installing ? () => undefined : onClose}
     >
       <div className="update-box">
         <p className="update-box-title">
           {t(
-            `星露谷存档仪表盘发布了新版本 v${latest}，建议下载更新。`,
-            `Stardew Valley Save Dashboard v${latest} is available. We recommend downloading the update.`,
+            `星露谷存档仪表盘发布了新版本 v${latest}，是否更新？`,
+            `Stardew Valley Save Dashboard v${latest} is available. Update now?`,
           )}
         </p>
         {notes ? <pre className="update-notes">{notes}</pre> : null}
+        {installing && !done ? (
+          <p className="update-status">{t('正在下载新版本，请稍候…', 'Downloading the new version, please wait…')}</p>
+        ) : null}
+        {done ? (
+          <p className="update-status ok">
+            {t('更新已下载，正在自动替换并重启应用…', 'Update downloaded. Replacing the app and restarting…')}
+          </p>
+        ) : null}
+        {error ? <p className="update-status error">{error}</p> : null}
       </div>
       <div className="modal-actions">
-        <button type="button" className="btn" onClick={onClose}>
+        <button type="button" className="btn" onClick={handleIgnore} disabled={installing}>
+          {t('忽略此版本', 'Ignore This Version')}
+        </button>
+        <button type="button" className="btn" onClick={onClose} disabled={installing}>
           {t('稍后再说', 'Later')}
         </button>
-        <button type="button" className="btn danger" onClick={() => void handleDownload()} disabled={opening || !targetUrl}>
-          {opening ? t('正在打开…', 'Opening…') : t('前往下载', 'Download')}
+        <button type="button" className="btn danger" onClick={() => void handleInstall()} disabled={installing || !targetUrl}>
+          {installing
+            ? done
+              ? t('正在重启…', 'Restarting…')
+              : t('正在下载…', 'Downloading…')
+            : t('立即更新', 'Update Now')}
         </button>
       </div>
     </ModalShell>

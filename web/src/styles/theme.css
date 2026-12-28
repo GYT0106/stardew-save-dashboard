@@ -210,8 +210,8 @@ select {
   align-items: center;
   justify-content: center;
   flex: none;
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   padding: 0;
   min-width: 0;
   line-height: 1;
@@ -1007,6 +1007,20 @@ select {
   font-family: inherit;
   font-size: 13px;
   color: var(--ink-soft);
+}
+
+.update-status {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.update-status.ok {
+  color: #2f6b1f;
+}
+
+.update-status.error {
+  color: #a33a24;
 }
 
 .settings-box {

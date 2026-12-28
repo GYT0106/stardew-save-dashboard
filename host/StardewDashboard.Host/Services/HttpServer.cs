@@ -49,6 +49,8 @@ public sealed class HttpServer : IDisposable
     private readonly CancellationTokenSource _cts = new();
     private readonly int _port;
 
+    public Action? ExitRequested { get; set; }
+
     private HttpServer(int port, string webRoot, GameInstall? game)
     {
         _port = port;
@@ -253,7 +255,14 @@ public sealed class HttpServer : IDisposable
                 return false;
 
             case "update":
-                await HandleUpdateCheckAsync(response, token).ConfigureAwait(false);
+                if (segments.Length >= 3 && segments[2].Equals("install", StringComparison.OrdinalIgnoreCase))
+                {
+                    await HandleUpdateInstallAsync(request, response, token).ConfigureAwait(false);
+                }
+                else
+                {
+                    await HandleUpdateCheckAsync(response, token).ConfigureAwait(false);
+                }
                 return false;
 
             case "openurl":
@@ -822,6 +831,38 @@ public sealed class HttpServer : IDisposable
     {
         var result = await UpdateService.CheckAsync(token).ConfigureAwait(false);
         await WriteJsonAsync(response, result).ConfigureAwait(false);
+    }
+
+    private async Task HandleUpdateInstallAsync(HttpListenerRequest request, HttpListenerResponse response, CancellationToken token)
+    {
+        try
+        {
+            var url = request.QueryString["url"];
+            if (string.IsNullOrWhiteSpace(url))
+            {
+                await WriteErrorAsync(response, 400, UiText.T("缺少更新下载地址", "Missing update download URL")).ConfigureAwait(false);
+                return;
+            }
+
+            await UpdateService.InstallAsync(url, token).ConfigureAwait(false);
+            await WriteJsonAsync(response, new { ok = true }).ConfigureAwait(false);
+            _ = Task.Run(async () =>
+            {
+                await Task.Delay(700).ConfigureAwait(false);
+                try
+                {
+                    ExitRequested?.Invoke();
+                }
+                catch
+                {
+                    // ignore
+                }
+            });
+        }
+        catch (Exception ex)
+        {
+            await WriteErrorAsync(response, 500, ex.Message).ConfigureAwait(false);
+        }
     }
 
     private async Task HandleOpenUrlAsync(HttpListenerRequest request, HttpListenerResponse response)

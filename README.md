@@ -21,7 +21,7 @@ Download the latest `StardewSaveDashboard-byGYT0106.exe` from [Releases](https:/
 - 村民好感、生日提醒、礼物偏好与日程检索 / Friendships, birthdays, gift preferences and schedules
 - 存档编辑（金币/最爱/外观），自动备份原存档 / Save editing (money/favorite/appearance) with automatic backups
 - 适配原版与模组物品、头像、村民 / Supports vanilla and modded items, portraits and NPCs
-- 每天首次启动自动检查更新，设置中可开关或手动检查，并记忆窗口大小与位置 / Daily update check (toggle or manual check in Settings), remembers window size and position
+- 每天首次启动自动检查更新，设置中可开关或手动检查；支持忽略版本或一键下载并自动替换，记忆窗口大小与位置 / Daily update check (toggle or manual check in Settings), ignore version or one-click auto-replace update, remembers window size and position
 
 ## 截图 / Screenshots
 
