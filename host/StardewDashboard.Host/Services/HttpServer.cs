@@ -232,6 +232,14 @@ public sealed class HttpServer : IDisposable
                 await HandleModItemsAsync(response).ConfigureAwait(false);
                 return false;
 
+            case "npcgifts":
+                await HandleNpcGiftsAsync(response).ConfigureAwait(false);
+                return false;
+
+            case "modportrait":
+                await HandleModPortraitAsync(request, response).ConfigureAwait(false);
+                return false;
+
             case "modasset":
                 await HandleModAssetAsync(request, response).ConfigureAwait(false);
                 return false;
@@ -627,6 +635,41 @@ public sealed class HttpServer : IDisposable
         {
             await WriteErrorAsync(response, 500, UiText.T($"读取模组物品失败：{ex.Message}", $"Failed to read mod items: {ex.Message}")).ConfigureAwait(false);
         }
+    }
+
+    private async Task HandleNpcGiftsAsync(HttpListenerResponse response)
+    {
+        try
+        {
+            var gifts = await Task.Run(() => ModNpcIndex.GetGiftTastes(_game)).ConfigureAwait(false);
+            await WriteJsonAsync(response, new { available = gifts.Count > 0, gifts }).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            await WriteErrorAsync(response, 500, UiText.T($"读取模组礼物偏好失败：{ex.Message}", $"Failed to read mod gift tastes: {ex.Message}")).ConfigureAwait(false);
+        }
+    }
+
+    private async Task HandleModPortraitAsync(HttpListenerRequest request, HttpListenerResponse response)
+    {
+        var name = request.QueryString["name"];
+        if (_game is null || string.IsNullOrWhiteSpace(name))
+        {
+            await WriteErrorAsync(response, 404, "portrait not available").ConfigureAwait(false);
+            return;
+        }
+
+        var full = ModNpcIndex.FindPortrait(_game, name);
+        if (full is null || !File.Exists(full))
+        {
+            await WriteErrorAsync(response, 404, "portrait not found").ConfigureAwait(false);
+            return;
+        }
+
+        var bytes = await File.ReadAllBytesAsync(full).ConfigureAwait(false);
+        response.ContentType = "image/png";
+        response.ContentLength64 = bytes.Length;
+        await response.OutputStream.WriteAsync(bytes).ConfigureAwait(false);
     }
 
     private async Task HandleModAssetAsync(HttpListenerRequest request, HttpListenerResponse response)

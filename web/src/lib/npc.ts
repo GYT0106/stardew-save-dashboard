@@ -1,8 +1,10 @@
 import villagersRaw from 'stardew-valley-data/data/villagers.json';
-import { listAssets } from '../api/client';
+import { fetchModNpcGifts, listAssets, modPortraitUrl } from '../api/client';
 import { normalizeSeason, type Season } from './gameDate';
 import { isEnglish, langFile } from './i18n';
 import { loadItemNames, translateItemName } from './itemNames';
+import { loadModItemsLower } from './modItems';
+import { loadObjectData } from './objectData';
 import { loadTexture, loadXnbJson } from './xnb';
 
 interface RawVillager {
@@ -177,7 +179,171 @@ async function build(): Promise<VillagerInfo[]> {
     .sort((a, b) => a.displayName.localeCompare(b.displayName, isEnglish() ? 'en-US' : 'zh-Hans-CN'));
 }
 
+export interface NpcGiftData {
+  loves: string[];
+  likes: string[];
+  neutrals: string[];
+  universalLikes: string[];
+}
+
+function parseGiftTokens(raw: string): { loves: string[]; likes: string[]; neutrals: string[] } {
+  const parts = raw.split('/');
+  const tokensAt = (index: number): string[] =>
+    (parts[index] ?? '')
+      .split(/\s+/)
+      .map((token) => token.trim())
+      .filter((token) => token.length > 0 && !token.includes('{{') && !token.startsWith('-'));
+
+  return {
+    loves: tokensAt(1),
+    likes: tokensAt(3),
+    neutrals: tokensAt(9),
+  };
+}
+
+let npcGiftCache: Promise<Map<string, NpcGiftData>> | null = null;
+
+// 读取全部村民的礼物偏好：原版 Data/NPCGiftTastes + 模组 Content Patcher 补丁，并把物品 ID 解析为当前语言名称
+export function loadNpcGiftData(): Promise<Map<string, NpcGiftData>> {
+  if (!npcGiftCache) {
+    npcGiftCache = (async () => {
+      const [names, objects, modItems, vanilla, modGifts] = await Promise.all([
+        loadItemNames(),
+        loadObjectData(),
+        loadModItemsLower(),
+        loadXnbJson<Record<string, string>>(langFile('Data/NPCGiftTastes.xnb')).catch(
+          () => ({}) as Record<string, string>,
+        ),
+        fetchModNpcGifts().catch(() => ({ available: false, gifts: {} })),
+      ]);
+
+      const translate = (raw: string): string => translateItemName(raw, names);
+      const universalLikes = UNIVERSAL_LIKES.map(translate);
+
+      const resolveToken = (token: string): string | null => {
+        const clean = token.replace(/^\([A-Za-z]+\)/, '');
+        const lower = clean.toLowerCase();
+
+        const modItem = modItems.get(lower) ?? modItems.get(token.toLowerCase());
+        if (modItem?.name) {
+          return modItem.name;
+        }
+
+        const entry = objects.get(lower);
+        if (entry?.Name) {
+          const translated = translateItemName({ name: entry.Name, type: 'Object', itemId: clean }, names);
+          if (translated) {
+            return translated;
+          }
+        }
+
+        const direct = translateItemName({ name: clean, type: 'Object', itemId: clean }, names);
+        if (direct && direct !== clean) {
+          return direct;
+        }
+
+        return null;
+      };
+
+      const resolveList = (tokens: string[]): string[] => {
+        const result: string[] = [];
+        const seen = new Set<string>();
+        for (const token of tokens) {
+          const name = resolveToken(token);
+          if (name && !seen.has(name)) {
+            seen.add(name);
+            result.push(name);
+          }
+        }
+        return result;
+      };
+
+      const rawMap = new Map<string, { loves: string[]; likes: string[]; neutrals: string[] }>();
+      for (const [npc, raw] of Object.entries(vanilla)) {
+        if (typeof raw === 'string') {
+          rawMap.set(npc.toLowerCase(), parseGiftTokens(raw));
+        }
+      }
+      for (const [npc, dto] of Object.entries(modGifts.gifts ?? {})) {
+        rawMap.set(npc.toLowerCase(), {
+          loves: dto.loves ?? [],
+          likes: dto.likes ?? [],
+          neutrals: dto.neutrals ?? [],
+        });
+      }
+
+      const map = new Map<string, NpcGiftData>();
+      for (const [npc, tastes] of rawMap) {
+        map.set(npc, {
+          loves: resolveList(tastes.loves),
+          likes: resolveList(tastes.likes),
+          neutrals: resolveList(tastes.neutrals),
+          universalLikes,
+        });
+      }
+      return map;
+    })();
+    npcGiftCache.catch(() => {
+      npcGiftCache = null;
+    });
+  }
+  return npcGiftCache;
+}
+
 const portraitCache = new Map<string, Promise<HTMLCanvasElement | null>>();
+
+async function loadModPortrait(name: string): Promise<HTMLCanvasElement | null> {
+  try {
+    const res = await fetch(modPortraitUrl(name));
+    if (!res.ok) {
+      return null;
+    }
+    const blob = await res.blob();
+    const bitmap = await createImageBitmap(blob);
+    const canvas = document.createElement('canvas');
+    canvas.width = 64;
+    canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      bitmap.close();
+      return null;
+    }
+    ctx.imageSmoothingEnabled = false;
+    const sw = Math.min(64, bitmap.width);
+    const sh = Math.min(64, bitmap.height);
+    ctx.drawImage(bitmap, 0, 0, sw, sh, 0, 0, 64, 64);
+    bitmap.close();
+    return canvas;
+  } catch {
+    return null;
+  }
+}
+
+// 部分村民的内部名与头像资源名不一致（如 Leo 使用 ParrotBoy）
+const PORTRAIT_ALIASES: Record<string, string> = {
+  Leo: 'ParrotBoy',
+  MarlonFay: 'Marlon',
+  GuntherSilvian: 'Gunther',
+  ToriLK: 'Tori',
+};
+
+async function loadVanillaPortrait(name: string): Promise<HTMLCanvasElement | null> {
+  try {
+    const texture = await loadTexture(`Portraits/${name}.xnb`);
+    const canvas = document.createElement('canvas');
+    canvas.width = 64;
+    canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      return null;
+    }
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(texture, 0, 0, 64, 64, 0, 0, 64, 64);
+    return canvas;
+  } catch {
+    return null;
+  }
+}
 
 export function loadPortrait(name: string): Promise<HTMLCanvasElement | null> {
   const cached = portraitCache.get(name);
@@ -186,20 +352,26 @@ export function loadPortrait(name: string): Promise<HTMLCanvasElement | null> {
   }
 
   const promise = (async () => {
-    try {
-      const texture = await loadTexture(`Portraits/${name}.xnb`);
-      const canvas = document.createElement('canvas');
-      canvas.width = 64;
-      canvas.height = 64;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) {
-        return null;
-      }
-      ctx.drawImage(texture, 0, 0, 64, 64, 0, 0, 64, 64);
-      return canvas;
-    } catch {
-      return null;
+    const direct = await loadVanillaPortrait(name);
+    if (direct) {
+      return direct;
     }
+    const modDirect = await loadModPortrait(name);
+    if (modDirect) {
+      return modDirect;
+    }
+    const alias = PORTRAIT_ALIASES[name];
+    if (alias) {
+      const aliasVanilla = await loadVanillaPortrait(alias);
+      if (aliasVanilla) {
+        return aliasVanilla;
+      }
+      const aliasMod = await loadModPortrait(alias);
+      if (aliasMod) {
+        return aliasMod;
+      }
+    }
+    return null;
   })();
 
   portraitCache.set(name, promise);

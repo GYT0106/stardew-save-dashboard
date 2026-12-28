@@ -170,6 +170,29 @@ export interface ModItemsResponse {
   items: Record<string, ModItemDto>;
 }
 
+export interface NpcGiftTastesDto {
+  loves: string[];
+  likes: string[];
+  neutrals: string[];
+}
+
+export interface ModNpcGiftsResponse {
+  available: boolean;
+  gifts: Record<string, NpcGiftTastesDto>;
+}
+
+export function modPortraitUrl(name: string): string {
+  return `/api/modportrait?name=${encodeURIComponent(name)}`;
+}
+
+export async function fetchModNpcGifts(): Promise<ModNpcGiftsResponse> {
+  const res = await fetch('/api/npcgifts');
+  if (!res.ok) {
+    return { available: false, gifts: {} };
+  }
+  return (await res.json()) as ModNpcGiftsResponse;
+}
+
 export function modAssetUrl(path: string): string {
   return `/api/modasset?path=${encodeURIComponent(path)}`;
 }

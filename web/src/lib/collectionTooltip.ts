@@ -7,6 +7,12 @@ import craftingRaw from 'stardew-valley-data/data/crafting.json';
 import eventsRaw from 'stardew-valley-data/data/events.json';
 import secretNotesRaw from 'stardew-valley-data/data/secret-notes.json';
 import professionsRaw from 'stardew-valley-data/data/professions.json';
+import cropsRaw from 'stardew-valley-data/data/crops.json';
+import forageablesRaw from 'stardew-valley-data/data/forageables.json';
+import artisanGoodsRaw from 'stardew-valley-data/data/artisan-goods.json';
+import treesRaw from 'stardew-valley-data/data/trees.json';
+import animalsRaw from 'stardew-valley-data/data/animals.json';
+import monsterLootRaw from 'stardew-valley-data/data/monster-loot.json';
 import eventZhRaw from './eventZh.json';
 import type { TooltipItem } from '../components/ItemTooltip';
 import type { CollectionItem, CollectionKey } from './collections';
@@ -86,6 +92,98 @@ interface AchievementEntry {
   reward?: string;
 }
 
+interface EnergyHealth {
+  energy?: number;
+  health?: number;
+}
+
+interface CropEntry {
+  id: string;
+  name: string;
+  seasons?: string[];
+  growDays?: number;
+  regrowDays?: number | null;
+  seedId?: string;
+  seedName?: string;
+  seedBuyPrices?: Array<{ place: string; price: number }>;
+  seedSellPrice?: number;
+  cropSellPrice?: number;
+  harvestQuantity?: { min: number; max: number };
+  trellis?: boolean;
+  giant?: boolean;
+  energyHealth?: EnergyHealth;
+  farmingXP?: number;
+  artisanUses?: Record<string, boolean>;
+}
+
+interface ForageEntry {
+  id: string;
+  name: string;
+  seasons?: string[];
+  locations?: string;
+  sellPrice?: number;
+  energyHealth?: EnergyHealth;
+  artisanUses?: Record<string, boolean>;
+}
+
+interface ArtisanEntry {
+  id: string;
+  name: string;
+  equipment?: string;
+  ingredients?: Array<{ id?: string | null; name: string; quantity?: number | null }>;
+  processingMinutes?: number;
+  processingDays?: number;
+  sellPrice?: number | null;
+  sellPriceFormula?: string | null;
+  qualityLevels?: boolean;
+  cask?: { silverDays: number; goldDays: number; iridiumDays: number } | null;
+  energyHealth?: EnergyHealth | null;
+  energyHealthFormula?: string | null;
+  buffs?: Array<{ stat: string; value: number }>;
+  buffDuration?: number | null;
+}
+
+interface TreeProduce {
+  id: string;
+  name: string;
+  sellPrice?: number;
+  energyHealth?: EnergyHealth;
+  artisanUses?: Record<string, boolean>;
+}
+
+interface TreeEntry {
+  type: string;
+  id: string;
+  name: string;
+  saplingName?: string;
+  saplingBuyPrices?: Array<{ place: string; price: number }>;
+  saplingSellPrice?: number;
+  seasons?: string[];
+  daysToMature?: number;
+  produce?: TreeProduce;
+}
+
+interface AnimalProduce {
+  id: string;
+  name: string;
+  sellPrice?: number;
+}
+
+interface AnimalEntry {
+  type: string;
+  id: string;
+  name: string;
+  produce?: AnimalProduce | AnimalProduce[] | null;
+  deluxeProduce?: AnimalProduce | null;
+}
+
+interface LootEntry {
+  id: string;
+  name: string;
+  sellPrice?: number;
+  droppedBy?: string[];
+}
+
 const fishList = fishRaw as FishEntry[];
 const mineralList = mineralsRaw as CollectibleEntry[];
 const artifactList = artifactsRaw as CollectibleEntry[];
@@ -95,6 +193,12 @@ const craftingList = craftingRaw as CraftingEntry[];
 const eventList = eventsRaw as EventEntry[];
 const secretNoteList = secretNotesRaw as SecretNoteEntry[];
 const professionList = professionsRaw as ProfessionEntry[];
+const cropList = cropsRaw as CropEntry[];
+const forageList = forageablesRaw as ForageEntry[];
+const artisanList = artisanGoodsRaw as ArtisanEntry[];
+const treeList = treesRaw as TreeEntry[];
+const animalList = animalsRaw as AnimalEntry[];
+const lootList = monsterLootRaw as LootEntry[];
 const eventZh = eventZhRaw as Record<string, string>;
 
 const SEASON_LABELS: Record<string, { zh: string; en: string }> = {
@@ -102,6 +206,7 @@ const SEASON_LABELS: Record<string, { zh: string; en: string }> = {
   summer: { zh: '夏季', en: 'Summer' },
   fall: { zh: '秋季', en: 'Fall' },
   winter: { zh: '冬季', en: 'Winter' },
+  'ginger island': { zh: '姜岛', en: 'Ginger Island' },
 };
 
 const WEATHER_LABELS: Record<string, { zh: string; en: string }> = {
@@ -547,6 +652,265 @@ const DONATION_NOTES_ZH: Record<string, string> = {
   'Part of the Sloth Skeleton display in the museum': '博物馆树懒骨架展品的一部分',
 };
 
+const PLACE_LABELS: Record<string, { zh: string; en: string }> = {
+  "Pierre's": { zh: '皮埃尔的杂货店', en: "Pierre's General Store" },
+  JojaMart: { zh: 'Joja 超市', en: 'JojaMart' },
+  Oasis: { zh: '绿洲', en: 'Oasis' },
+  'Egg Festival': { zh: '复活节', en: 'Egg Festival' },
+  'Traveling Cart': { zh: '旅行货车', en: 'Traveling Cart' },
+};
+
+const EQUIPMENT_LABELS: Record<string, { zh: string; en: string }> = {
+  'Bee House': { zh: '蜂房', en: 'Bee House' },
+  Keg: { zh: '小桶', en: 'Keg' },
+  'Preserves Jar': { zh: '罐头瓶', en: 'Preserves Jar' },
+  'Cheese Press': { zh: '压酪机', en: 'Cheese Press' },
+  Loom: { zh: '织布机', en: 'Loom' },
+  'Oil Maker': { zh: '榨油机', en: 'Oil Maker' },
+  'Mayonnaise Machine': { zh: '蛋黄酱机', en: 'Mayonnaise Machine' },
+  Dehydrator: { zh: '脱水机', en: 'Dehydrator' },
+  'Fish Smoker': { zh: '熏鱼机', en: 'Fish Smoker' },
+  Tapper: { zh: '树液采集器', en: 'Tapper' },
+};
+
+const ANIMAL_LABELS: Record<string, { zh: string; en: string }> = {
+  'White Chicken': { zh: '白色母鸡', en: 'White Chicken' },
+  'Brown Chicken': { zh: '棕色母鸡', en: 'Brown Chicken' },
+  'Blue Chicken': { zh: '蓝色母鸡', en: 'Blue Chicken' },
+  'Void Chicken': { zh: '虚空母鸡', en: 'Void Chicken' },
+  'Golden Chicken': { zh: '金色母鸡', en: 'Golden Chicken' },
+  Duck: { zh: '鸭子', en: 'Duck' },
+  Rabbit: { zh: '兔子', en: 'Rabbit' },
+  Dinosaur: { zh: '恐龙', en: 'Dinosaur' },
+  'White Cow': { zh: '白色奶牛', en: 'White Cow' },
+  'Brown Cow': { zh: '棕色奶牛', en: 'Brown Cow' },
+  Goat: { zh: '山羊', en: 'Goat' },
+  Sheep: { zh: '绵羊', en: 'Sheep' },
+  Pig: { zh: '猪', en: 'Pig' },
+  Ostrich: { zh: '鸵鸟', en: 'Ostrich' },
+};
+
+const MONSTER_LABELS: Record<string, { zh: string; en: string }> = {
+  Bug: { zh: '臭虫', en: 'Bug' },
+  Grub: { zh: '蛆', en: 'Grub' },
+  Fly: { zh: '苍蝇', en: 'Fly' },
+  'Green Slime': { zh: '绿色史莱姆', en: 'Green Slime' },
+  'Big Slime': { zh: '巨型史莱姆', en: 'Big Slime' },
+  'Tiger Slime': { zh: '老虎史莱姆', en: 'Tiger Slime' },
+  Bat: { zh: '蝙蝠', en: 'Bat' },
+  'Frost Bat': { zh: '冰霜蝙蝠', en: 'Frost Bat' },
+  'Lava Bat': { zh: '熔岩蝙蝠', en: 'Lava Bat' },
+  Ghost: { zh: '幽灵', en: 'Ghost' },
+  'Squid Kid': { zh: '鱿鱼娃', en: 'Squid Kid' },
+  'Metal Head': { zh: '金属大头', en: 'Metal Head' },
+  'Hot Head': { zh: '熔岩大头', en: 'Hot Head' },
+  Mummy: { zh: '木乃伊', en: 'Mummy' },
+  'Iridium Bat': { zh: '铱蝠', en: 'Iridium Bat' },
+  'Blue Squid': { zh: '蓝鱿鱼', en: 'Blue Squid' },
+  'Haunted Skull': { zh: '闹鬼骷髅', en: 'Haunted Skull' },
+  'Shadow Brute': { zh: '暗影狂徒', en: 'Shadow Brute' },
+  'Shadow Shaman': { zh: '暗影萨满', en: 'Shadow Shaman' },
+  Serpent: { zh: '蛇', en: 'Serpent' },
+  'Royal Serpent': { zh: '皇家蛇', en: 'Royal Serpent' },
+  Spider: { zh: '蜘蛛', en: 'Spider' },
+  'Shadow Sniper': { zh: '暗影狙击手', en: 'Shadow Sniper' },
+  'Lava Lurk': { zh: '熔岩潜伏怪', en: 'Lava Lurk' },
+};
+
+const ARTISAN_USE_LABELS: Array<[string, string, string]> = [
+  ['wine', '酿酒', 'Wine'],
+  ['juice', '榨汁', 'Juice'],
+  ['pickles', '腌菜', 'Pickles'],
+  ['jelly', '果酱', 'Jelly'],
+  ['honey', '蜂蜜', 'Honey'],
+  ['driedFruit', '果干', 'Dried Fruit'],
+  ['driedMushrooms', '蘑菇干', 'Dried Mushrooms'],
+];
+
+const BUFF_STAT_LABELS: Record<string, { zh: string; en: string }> = {
+  Farming: { zh: '耕种', en: 'Farming' },
+  Fishing: { zh: '钓鱼', en: 'Fishing' },
+  Mining: { zh: '采矿', en: 'Mining' },
+  Foraging: { zh: '采集', en: 'Foraging' },
+  Combat: { zh: '战斗', en: 'Combat' },
+  Luck: { zh: '运气', en: 'Luck' },
+  Speed: { zh: '速度', en: 'Speed' },
+  Defense: { zh: '防御', en: 'Defense' },
+  Attack: { zh: '攻击', en: 'Attack' },
+  'Max Energy': { zh: '最大能量', en: 'Max Energy' },
+  Magnetism: { zh: '磁性', en: 'Magnetism' },
+};
+
+const SPECIAL_INGREDIENTS: Record<string, { zh: string; en: string }> = {
+  'Any Fruit': { zh: '任意水果', en: 'Any Fruit' },
+  'Any Vegetable': { zh: '任意蔬菜', en: 'Any Vegetable' },
+  'Any Edible Mushroom': { zh: '任意食用蘑菇', en: 'Any Edible Mushroom' },
+  'Any Fish': { zh: '任意鱼', en: 'Any Fish' },
+  'Flower (nearby)': { zh: '附近的花', en: 'Flower (nearby)' },
+  'Maple Tree': { zh: '枫树', en: 'Maple Tree' },
+  'Oak Tree': { zh: '橡树', en: 'Oak Tree' },
+  'Pine Tree': { zh: '松树', en: 'Pine Tree' },
+  'Mystic Tree': { zh: '神秘树', en: 'Mystic Tree' },
+  'Sturgeon Roe': { zh: '鲟鱼籽', en: 'Sturgeon Roe' },
+};
+
+const SELL_FORMULA_ZH: Record<string, string> = {
+  '100g for wild honey; 2× nearby flower base price + 100 for flower honey':
+    '野花蜂蜜 100 金；花蜜为附近花朵基础售价的 2 倍 + 100 金',
+  '3× base fruit price': '水果基础售价的 3 倍',
+  '2.25× base vegetable price': '蔬菜基础售价的 2.25 倍',
+  '50 + 2× base fruit price': '水果基础售价的 2 倍 + 50 金',
+  '50 + 2× base vegetable price': '蔬菜基础售价的 2 倍 + 50 金',
+  '2× base roe price': '鱼籽基础售价的 2 倍',
+  'Large Milk produces Gold quality (345g)': '大瓶牛奶可产出金星品质（345 金）',
+  'Large Goat Milk produces Gold quality (600g)': '大瓶羊奶可产出金星品质（600 金）',
+  'Large Egg produces 2× Mayonnaise; Golden Egg produces Gold quality': '大鸡蛋可产出 2 份蛋黄酱；金蛋可产出金星品质',
+  '2.5× base fruit price': '水果基础售价的 2.5 倍',
+  '2.5× base mushroom price': '蘑菇基础售价的 2.5 倍',
+  '2× base fish sell price': '鱼基础售价的 2 倍',
+};
+
+const ENERGY_FORMULA_ZH: Record<string, string> = {
+  '1.75× base fruit energy & health': '水果基础能量和生命值的 1.75 倍',
+  '2× base vegetable energy & health': '蔬菜基础能量和生命值的 2 倍',
+  '2× base fruit energy & health': '水果基础能量和生命值的 2 倍',
+  '1.75× base vegetable energy & health': '蔬菜基础能量和生命值的 1.75 倍',
+  '3× base fruit energy & health': '水果基础能量和生命值的 3 倍',
+  '3× base mushroom energy & health': '蘑菇基础能量和生命值的 3 倍',
+  '1.5× base fish energy & health': '鱼基础能量和生命值的 1.5 倍',
+};
+
+const FORAGE_LOCATIONS_ZH: Record<string, string> = {
+  'Backwoods, Mountain, Bus Stop, Railroad': '后山、山区、巴士站、铁路',
+  'Backwoods, Mountain, Bus Stop, Railroad, Forest Farm': '后山、山区、巴士站、铁路、森林农场',
+  'Backwoods, Mountain, Forest Farm, Bus Stop, Railroad': '后山、山区、森林农场、巴士站、铁路',
+  'Bus Stop, Railroad, Backwoods, Mountain': '巴士站、铁路、后山、山区',
+  'Bushes during Salmonberry Season (Spring 15-18)': '鲑莓季（春季 15-18 日）期间的灌木',
+  'Calico Desert (ground spawn), Ginger Island': '卡利科沙漠（地面生成）、姜岛',
+  'Calico Desert (palm trees), Ginger Island': '卡利科沙漠（棕榈树）、姜岛',
+  'Chopping Mahogany Trees or Large Stumps; Secret Woods (6 stumps daily); Ginger Island':
+    '砍伐桃花心木或大木桩；秘密森林（每天 6 个木桩）；姜岛',
+  'Cindersap Forest': '煤矿森林',
+  'Cindersap Forest, Backwoods, Mountain, Bus Stop, Railroad, Forest Farm':
+    '煤矿森林、后山、山区、巴士站、铁路、森林农场',
+  'Cindersap Forest, Backwoods, Mountain, Forest Farm': '煤矿森林、后山、山区、森林农场',
+  'Cindersap Forest, Bus Stop, Railroad, Forest Farm': '煤矿森林、巴士站、铁路、森林农场',
+  'Cindersap Forest, Pelican Town, Railroad; Berry bushes during Fall 8-11':
+    '煤矿森林、鹈鹕镇、铁路；秋季 8-11 日期间的浆果灌木',
+  'Everywhere but the Farm Pond of the Standard Farm': '除标准农场的农场池塘外的所有地方',
+  'Felling trees and branches with an axe; Recycling Machine (from Driftwood)':
+    '用斧头砍树和树枝；回收机（用浮木制作）',
+  'Fish Ponds (Sturgeon)': '鱼塘（鲟鱼）',
+  'Fish Ponds; Fishing Treasure Chests (with Jewels of the Sea book)': '鱼塘；钓鱼宝箱（拥有《海之宝石》后）',
+  'Foraging from trees with moss growing on them; Green Rain events': '从长满苔藓的树上采集；苔雨事件',
+  'From chopping trees': '砍树获得',
+  'Ginger Island West': '姜岛西部',
+  'Lightning Rod during thunderstorms; Solar Panel after 7 sunny days; Iridium Bat drop (5%)':
+    '雷雨天时的避雷针；连续 7 个晴天后的太阳能板；铱蝠掉落（5%）',
+  "Mines, Sewers, Mutant Bug Lair, Witch's Swamp": '矿井、下水道、变异虫穴、女巫沼泽',
+  'Mining rocks throughout the world': '在世界各地挖石头',
+  'Pelican Town, Bus Stop, Railroad': '鹈鹕镇、巴士站、铁路',
+  'Pelican Town, Cindersap Forest, Bus Stop, Railroad, Forest Farm': '鹈鹕镇、煤矿森林、巴士站、铁路、森林农场',
+  'Pelican Town, Railroad, Bus Stop, Mountain, Cindersap Forest, Backwoods':
+    '鹈鹕镇、铁路、巴士站、山区、煤矿森林、后山',
+  'Railroad, Cindersap Forest, Mountain, Bus Stop, Backwoods, Pelican Town':
+    '铁路、煤矿森林、山区、巴士站、后山、鹈鹕镇',
+  'Secret Woods': '秘密森林',
+  'Secret Woods, Backwoods, Pelican Town, Bus Stop, Cindersap Forest, Mountain':
+    '秘密森林、后山、鹈鹕镇、巴士站、煤矿森林、山区',
+  'Secret Woods, Farm Cave (mushroom option)': '秘密森林、农场山洞（蘑菇选项）',
+  'Secret Woods, Forest Farm, Farm Cave (mushroom option)': '秘密森林、森林农场、农场山洞（蘑菇选项）',
+  'Squid Kids in The Mines; Blue Squids in Dangerous Mines; Squid or Midnight Squid Fish Pond':
+    '矿井中的鱿鱼娃；危险矿井中的蓝鱿鱼；鱿鱼或午夜鱿鱼鱼塘',
+  'The Beach': '海滩',
+  'The Mines': '矿井',
+  'The Mines, Forest Farm, Farm Cave (mushroom option)': '矿井、森林农场、农场山洞（蘑菇选项）',
+  'Tilling dirt, sand, or Artifact Spots; Ginger Island Dig Site; Geodes': '耕地（泥土、沙子或古物挖掘点）；姜岛挖掘场；晶球',
+  'Underground artifact spots and tillable soil': '地下的古物挖掘点和可耕种的土壤',
+  'Volcano Dungeon': '火山地牢',
+};
+
+function placeName(place: string): string {
+  const label = PLACE_LABELS[place];
+  return label ? t(label.zh, label.en) : place;
+}
+
+function buyPricesText(prices: Array<{ place: string; price: number }> | undefined): string {
+  if (!prices || prices.length === 0) {
+    return '';
+  }
+  return prices
+    .map((entry) => t(`${placeName(entry.place)} ${entry.price} 金`, `${placeName(entry.place)} ${entry.price}g`))
+    .join(' / ');
+}
+
+function ingredientLabel(ingredient: { id?: string | null; name: string }, names: Record<string, string>): string {
+  const special = SPECIAL_INGREDIENTS[ingredient.name];
+  if (special) {
+    return t(special.zh, special.en);
+  }
+  const id = ingredient.id ? String(ingredient.id) : '';
+  if (id) {
+    const translated = translateIngredient({ id, name: ingredient.name }, names);
+    if (translated && translated !== ingredient.name) {
+      return translated;
+    }
+  }
+  const byName = translateItemName({ name: ingredient.name, type: 'Object' }, names);
+  if (byName && byName !== ingredient.name) {
+    return byName;
+  }
+  return ingredient.name;
+}
+
+function artisanUsesText(uses: Record<string, boolean> | undefined): string {
+  if (!uses) {
+    return '';
+  }
+  const zh = !isEnglish();
+  return ARTISAN_USE_LABELS.filter(([key]) => uses[key])
+    .map(([, zhLabel, enLabel]) => (zh ? zhLabel : enLabel))
+    .join(zh ? '、' : ', ');
+}
+
+function formatProcessingTime(entry: ArtisanEntry): string {
+  const minutes = entry.processingMinutes ?? 0;
+  const days = entry.processingDays ?? 0;
+  if (minutes > 0 && minutes < 60) {
+    return t(`${minutes} 分钟`, `${minutes} min`);
+  }
+  if (days > 0 && days < 1) {
+    const hours = days * 24;
+    const rounded = hours >= 1 ? Math.round(hours) : Math.round(hours * 10) / 10;
+    return t(`${rounded} 小时`, `${rounded} hours`);
+  }
+  if (days > 0) {
+    const rounded = Math.round(days * 100) / 100;
+    return t(`${rounded} 天`, `${rounded} days`);
+  }
+  return '';
+}
+
+function forageLocationText(raw: string | undefined, zh: boolean): string {
+  if (!raw) {
+    return '';
+  }
+  if (!zh) {
+    return raw;
+  }
+  const exact = FORAGE_LOCATIONS_ZH[raw];
+  if (exact) {
+    return exact;
+  }
+  let out = raw;
+  for (const [en, zhText] of SORTED_LOCATION_TERMS_ZH) {
+    if (out.includes(en)) {
+      out = out.split(en).join(zhText);
+    }
+  }
+  return out.replace(/, /g, '、').replace(/; /g, '；');
+}
+
 let extrasCache: Promise<{
   names: Record<string, string>;
   objects: Map<string, ObjectDataEntry>;
@@ -822,7 +1186,277 @@ export async function buildCollectionTooltip(
     base.categoryName = info.categoryName;
     base.categoryColor = info.categoryColor;
     base.description = objectDescription(item.nameEn, item.id) || item.nameEn;
-    if (info.price > 0) {
+    let hasPrice = false;
+    const pushPrice = (price?: number | null): void => {
+      if (typeof price === 'number' && price > 0) {
+        stats.push({ text: priceText(price) });
+        hasPrice = true;
+      }
+    };
+    const pushEnergyHealth = (eh?: EnergyHealth | null): void => {
+      if (!eh) {
+        return;
+      }
+      const energy = eh.energy ?? 0;
+      const health = eh.health ?? 0;
+      if (energy > 0) {
+        stats.push({ icon: cursorIcon(0, 428), text: t(`+${energy} 能量`, `+${energy} Energy`) });
+      }
+      if (health > 0) {
+        stats.push({ icon: cursorIcon(0, 438), text: t(`+${health} 生命值`, `+${health} Health`) });
+      }
+    };
+    const pushArtisanUses = (uses?: Record<string, boolean>): void => {
+      const text = artisanUsesText(uses);
+      if (text) {
+        stats.push({ text: t(`可用于：${text}`, `Used for: ${text}`) });
+      }
+    };
+
+    const crop = cropList.find((entry) => String(entry.id) === item.id);
+    const tree = treeList.find((entry) => entry.produce && String(entry.produce.id) === item.id);
+    const forage = forageList.find((entry) => String(entry.id) === item.id);
+    const artisan = artisanList.find((entry) => String(entry.id) === item.id);
+    const loot = lootList.find((entry) => String(entry.id) === item.id);
+    const animalProducers = animalList.filter((entry) => {
+      if (entry.type !== 'farm-animal') {
+        return false;
+      }
+      const produces = Array.isArray(entry.produce) ? entry.produce : entry.produce ? [entry.produce] : [];
+      return (
+        produces.some((produce) => String(produce.id) === item.id) ||
+        (entry.deluxeProduce ? String(entry.deluxeProduce.id) === item.id : false)
+      );
+    });
+
+    if (crop) {
+      const seasons = translateSeasons(crop.seasons);
+      if (seasons) {
+        stats.push({ text: t(`种植季节：${seasons}`, `Planting season: ${seasons}`) });
+      }
+      if (typeof crop.growDays === 'number') {
+        const regrow = crop.regrowDays
+          ? t(`，之后每 ${crop.regrowDays} 天可再次收获`, `, then regrows every ${crop.regrowDays} days`)
+          : '';
+        stats.push({
+          text: t(
+            `生长时间：${crop.growDays} 天成熟${regrow}`,
+            `Growth time: ${crop.growDays} days to mature${regrow}`,
+          ),
+        });
+      }
+      const seedName = crop.seedName
+        ? translateItemName({ name: crop.seedName, type: 'Object', itemId: crop.seedId }, names) || crop.seedName
+        : '';
+      if (seedName) {
+        const buy = buyPricesText(crop.seedBuyPrices);
+        const sell =
+          typeof crop.seedSellPrice === 'number'
+            ? t(`；种子售价 ${crop.seedSellPrice} 金`, `; seed sells for ${crop.seedSellPrice}g`)
+            : '';
+        if (buy) {
+          stats.push({
+            text: t(`获取方式：购买${seedName}（${buy}）${sell}`, `How to obtain: Buy ${seedName} (${buy})${sell}`),
+          });
+        } else {
+          stats.push({
+            text: t(
+              `获取方式：${seedName}不在常规商店出售，可通过种子生产器、旅行货车或特殊渠道获得${sell}`,
+              `How to obtain: ${seedName} is not sold in regular shops; obtain it via the Seed Maker, Traveling Cart, or special sources${sell}`,
+            ),
+          });
+        }
+      }
+      if (crop.harvestQuantity) {
+        const { min, max } = crop.harvestQuantity;
+        stats.push({
+          text:
+            min === max
+              ? t(`每次收获 ${max} 个`, `Harvest: ${max} per plant`)
+              : t(`每次收获 ${min}-${max} 个`, `Harvest: ${min}-${max} per plant`),
+        });
+      }
+      if (crop.trellis) {
+        stats.push({ text: t('种植方式：需要搭架', 'Planting: Requires a trellis') });
+      }
+      if (crop.giant) {
+        stats.push({ text: t('可长成巨型作物', 'Can grow into a giant crop') });
+      }
+      pushPrice(crop.cropSellPrice);
+      pushEnergyHealth(crop.energyHealth);
+      if (typeof crop.farmingXP === 'number' && crop.farmingXP > 0) {
+        stats.push({ text: t(`耕种经验：+${crop.farmingXP}`, `Farming XP: +${crop.farmingXP}`) });
+      }
+      pushArtisanUses(crop.artisanUses);
+    } else if (tree && tree.produce) {
+      const seasons = translateSeasons(tree.seasons);
+      if (seasons) {
+        stats.push({ text: t(`结果季节：${seasons}`, `Fruit season: ${seasons}`) });
+      }
+      const saplingName = tree.saplingName
+        ? translateItemName({ name: tree.saplingName, type: 'Object', itemId: tree.id }, names) || tree.saplingName
+        : tree.name;
+      const mature =
+        typeof tree.daysToMature === 'number' ? t(`，${tree.daysToMature} 天成熟`, `, matures in ${tree.daysToMature} days`) : '';
+      const buy = buyPricesText(tree.saplingBuyPrices);
+      const sell =
+        typeof tree.saplingSellPrice === 'number'
+          ? t(`；树苗售价 ${tree.saplingSellPrice} 金`, `; sapling sells for ${tree.saplingSellPrice}g`)
+          : '';
+      if (buy) {
+        stats.push({
+          text: t(
+            `获取方式：种植${saplingName}（${buy}）${mature}${sell}`,
+            `How to obtain: Plant ${saplingName} (${buy})${mature}${sell}`,
+          ),
+        });
+      } else {
+        stats.push({
+          text: t(
+            `获取方式：种植${saplingName}${mature}；树苗可通过特殊渠道获得${sell}`,
+            `How to obtain: Plant ${saplingName}${mature}; sapling obtained through special sources${sell}`,
+          ),
+        });
+      }
+      pushPrice(tree.produce.sellPrice);
+      pushEnergyHealth(tree.produce.energyHealth);
+      pushArtisanUses(tree.produce.artisanUses);
+    } else if (forage) {
+      const seasons = translateSeasons(forage.seasons);
+      if (seasons) {
+        stats.push({ text: t(`出现季节：${seasons}`, `Season: ${seasons}`) });
+      }
+      const location = forageLocationText(forage.locations, zh);
+      if (location) {
+        stats.push({ text: t(`获取方式：${location}`, `How to obtain: ${location}`) });
+      }
+      pushPrice(forage.sellPrice);
+      pushEnergyHealth(forage.energyHealth);
+      pushArtisanUses(forage.artisanUses);
+    } else if (artisan) {
+      const equipmentLabel = artisan.equipment ? EQUIPMENT_LABELS[artisan.equipment] : undefined;
+      const equipment = artisan.equipment
+        ? equipmentLabel
+          ? t(equipmentLabel.zh, equipmentLabel.en)
+          : artisan.equipment
+        : '';
+      if (equipment) {
+        stats.push({ text: t(`获取方式：使用${equipment}加工`, `How to obtain: Process in ${equipment}`) });
+      }
+      if (artisan.ingredients?.length) {
+        const parts = artisan.ingredients.map((ingredient) => {
+          const label = ingredientLabel(ingredient, names);
+          return ingredient.quantity && ingredient.quantity > 1 ? `${label} ×${ingredient.quantity}` : label;
+        });
+        stats.push({ text: t(`所需原料：${parts.join('、')}`, `Ingredients: ${parts.join(', ')}`) });
+      }
+      const time = formatProcessingTime(artisan);
+      if (time) {
+        stats.push({ text: t(`加工时间：${time}`, `Processing time: ${time}`) });
+      }
+      if (typeof artisan.sellPrice === 'number' && artisan.sellPrice > 0) {
+        pushPrice(artisan.sellPrice);
+      } else if (artisan.sellPriceFormula) {
+        const formula = zh ? (SELL_FORMULA_ZH[artisan.sellPriceFormula] ?? artisan.sellPriceFormula) : artisan.sellPriceFormula;
+        stats.push({ text: t(`基础售价：按配方计算（${formula}）`, `Base price: Calculated (${formula})`) });
+        hasPrice = true;
+      }
+      if (artisan.energyHealth) {
+        pushEnergyHealth(artisan.energyHealth);
+      } else if (artisan.energyHealthFormula) {
+        const formula = zh
+          ? (ENERGY_FORMULA_ZH[artisan.energyHealthFormula] ?? artisan.energyHealthFormula)
+          : artisan.energyHealthFormula;
+        stats.push({
+          text: t(`能量/生命：按原料计算（${formula}）`, `Energy/Health: Based on ingredients (${formula})`),
+        });
+      }
+      for (const buff of artisan.buffs ?? []) {
+        const label = BUFF_STAT_LABELS[buff.stat];
+        const statName = label ? t(label.zh, label.en) : buff.stat;
+        const value = buff.value > 0 ? `+${buff.value}` : `${buff.value}`;
+        stats.push({ text: t(`增益：${value} ${statName}`, `Buff: ${value} ${statName}`) });
+      }
+      if (artisan.qualityLevels) {
+        stats.push({ text: t('可获得品质等级：银星 / 金星 / 铱星', 'Available qualities: Silver / Gold / Iridium') });
+      }
+      if (artisan.cask) {
+        const c = artisan.cask;
+        stats.push({
+          text: t(
+            `木桶陈酿：银星 ${c.silverDays} 天 / 金星 ${c.goldDays} 天 / 铱星 ${c.iridiumDays} 天`,
+            `Cask aging: Silver ${c.silverDays} days / Gold ${c.goldDays} days / Iridium ${c.iridiumDays} days`,
+          ),
+        });
+      }
+    } else if (animalProducers.length > 0) {
+      const namesList = animalProducers.map((animal) => {
+        const label = ANIMAL_LABELS[animal.name];
+        return label ? t(label.zh, label.en) : animal.name;
+      });
+      stats.push({
+        text: t(`获取方式：由${namesList.join('、')}产出`, `How to obtain: Produced by ${namesList.join(', ')}`),
+      });
+      const produceEntry = animalProducers
+        .flatMap((animal) => {
+          const produces = Array.isArray(animal.produce) ? animal.produce : animal.produce ? [animal.produce] : [];
+          return [...produces, ...(animal.deluxeProduce ? [animal.deluxeProduce] : [])];
+        })
+        .find((produce) => String(produce.id) === item.id);
+      pushPrice(produceEntry?.sellPrice);
+    } else if (loot) {
+      const dropped = (loot.droppedBy ?? []).map((monster) => {
+        const label = MONSTER_LABELS[monster];
+        return label ? t(label.zh, label.en) : monster;
+      });
+      if (dropped.length > 0) {
+        stats.push({
+          text: t(`获取方式：${dropped.join('、')}掉落`, `How to obtain: Dropped by ${dropped.join(', ')}`),
+        });
+      }
+      pushPrice(loot.sellPrice);
+    } else {
+      const mineral = mineralList.find((entry) => String(entry.id) === item.id);
+      const artifact = artifactList.find((entry) => String(entry.id) === item.id);
+      const fishEntry = fishList.find((entry) => String(entry.id) === item.id);
+      if (mineral || artifact) {
+        const entry = mineral ?? artifact;
+        if (entry) {
+          pushPrice(entry.sellPrice);
+          const location = localizeLocation(entry.locations, zh);
+          if (location) {
+            stats.push({ text: t(`获取地点：${location}`, `Found at: ${location}`) });
+          }
+          if (entry.donationNotes) {
+            const note = zh ? (DONATION_NOTES_ZH[entry.donationNotes] ?? entry.donationNotes) : entry.donationNotes;
+            stats.push({ text: t(`捐赠备注：${note}`, `Donation note: ${note}`) });
+          }
+        }
+      } else if (fishEntry) {
+        const seasons = translateSeasons(fishEntry.seasons);
+        if (seasons) {
+          stats.push({ text: t(`季节：${seasons}`, `Season: ${seasons}`) });
+        }
+        const time = translateTime(fishEntry.time);
+        if (time) {
+          stats.push({ text: t(`时间：${time}`, `Time: ${time}`) });
+        }
+        const weather = translateWeather(fishEntry.weather);
+        if (weather) {
+          stats.push({ text: t(`天气：${weather}`, `Weather: ${weather}`) });
+        }
+        const location = localizeFishLocation(fishEntry.location, zh);
+        if (location) {
+          stats.push({ text: t(`地点：${location}`, `Location: ${location}`) });
+        }
+        if (typeof fishEntry.difficulty === 'number') {
+          stats.push({ text: t(`钓鱼难度：${fishEntry.difficulty}`, `Fishing difficulty: ${fishEntry.difficulty}`) });
+        }
+        pushPrice(fishEntry.sellPrice);
+      }
+    }
+
+    if (!hasPrice && info.price > 0) {
       stats.push({ text: priceText(info.price) });
     }
   } else if (key === 'cookingRecipes') {

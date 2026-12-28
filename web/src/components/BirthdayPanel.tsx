@@ -1,8 +1,10 @@
 import { useMemo } from 'react';
 import { daysBetween, formatShortDate, type GameDate } from '../lib/gameDate';
+import { buildGiftSections } from '../lib/giftTastes';
 import { t } from '../lib/i18n';
 import type { VillagerInfo } from '../lib/npc';
 import { heartsFromPoints, type FarmerData } from '../lib/save';
+import { GiftTipContent } from './GiftTip';
 import { Panel } from './Panel';
 import { Portrait } from './Portrait';
 
@@ -19,50 +21,11 @@ interface UpcomingBirthday {
   hearts: number;
 }
 
-interface GiftSection {
-  label: string;
-  kind: 'love' | 'like' | 'neutral' | 'universal';
-  items: string[];
-}
-
-const MIN_GIFT_COUNT = 15;
-
 function heartsText(hearts: number): string {
   if (hearts <= 0) {
     return t('尚未相识', 'Not met yet');
   }
   return `${'♥'.repeat(Math.min(hearts, 10))}${'♡'.repeat(Math.max(0, 10 - hearts))}`;
-}
-
-function buildGiftSections(villager: VillagerInfo): GiftSection[] {
-  const sections: GiftSection[] = [];
-
-  if (villager.loves.length > 0) {
-    sections.push({ label: t('最爱', 'Favorites'), kind: 'love', items: villager.loves });
-  }
-  if (villager.likes.length > 0) {
-    sections.push({ label: t('喜欢', 'Likes'), kind: 'like', items: villager.likes });
-  }
-
-  const count = (): number => sections.reduce((total, section) => total + section.items.length, 0);
-
-  if (count() < MIN_GIFT_COUNT && villager.neutrals.length > 0) {
-    sections.push({
-      label: t('一般', 'Neutral'),
-      kind: 'neutral',
-      items: villager.neutrals.slice(0, MIN_GIFT_COUNT - count()),
-    });
-  }
-
-  if (count() < MIN_GIFT_COUNT) {
-    const used = new Set(sections.flatMap((section) => section.items));
-    const fill = villager.universalLikes.filter((name) => !used.has(name)).slice(0, MIN_GIFT_COUNT - count());
-    if (fill.length > 0) {
-      sections.push({ label: t('普遍喜欢', 'Universally Liked'), kind: 'universal', items: fill });
-    }
-  }
-
-  return sections;
 }
 
 export function BirthdayPanel({ farmer, villagers, limit = 8 }: BirthdayPanelProps) {
@@ -105,19 +68,7 @@ export function BirthdayPanel({ farmer, villagers, limit = 8 }: BirthdayPanelPro
                 <span className="portrait-wrap" tabIndex={0}>
                   <Portrait name={item.villager.name} size={48} />
                   <span className="gift-tip" role="tooltip">
-                    <span className="gift-tip-title">
-                      {t(`${item.villager.displayName} 喜欢的礼物`, `Gifts ${item.villager.displayName} likes`)}
-                    </span>
-                    {sections.length > 0 ? (
-                      sections.map((section) => (
-                        <span key={section.kind} className="gift-group">
-                          <span className={`gift-label ${section.kind}`}>{section.label}</span>
-                          <span className="gift-items">{section.items.join(t('、', ', '))}</span>
-                        </span>
-                      ))
-                    ) : (
-                      <span className="gift-items">{t('暂无礼物偏好数据', 'No gift preference data')}</span>
-                    )}
+                    <GiftTipContent displayName={item.villager.displayName} sections={sections} />
                   </span>
                 </span>
                 <div className="list-item-main">

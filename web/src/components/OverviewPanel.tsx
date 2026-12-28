@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { getOfficialProgress, type CollectionKey } from '../lib/collections';
+import { buildGiftSections, type GiftProfile } from '../lib/giftTastes';
 import { t } from '../lib/i18n';
-import type { VillagerInfo } from '../lib/npc';
+import { loadNpcGiftData, type NpcGiftData, type VillagerInfo } from '../lib/npc';
 import { formatGold, formatPlaytime, heartsFromPoints, type FarmerData } from '../lib/save';
 import { loadXnbJson } from '../lib/xnb';
+import { GiftTooltipPortal, type GiftHoverState } from './GiftTip';
 import { Panel } from './Panel';
 import { Portrait } from './Portrait';
 
@@ -147,28 +149,83 @@ export function QuestsPanel({ farmer }: { farmer: FarmerData }) {
 }
 
 export function FriendsPanel({ farmer, villagers }: { farmer: FarmerData; villagers: VillagerInfo[] }) {
+  const [modGifts, setModGifts] = useState<Map<string, NpcGiftData> | null>(null);
+  const [giftHover, setGiftHover] = useState<GiftHoverState | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void loadNpcGiftData()
+      .then((map) => {
+        if (!cancelled) {
+          setModGifts(map);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setModGifts(new Map());
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const rows = useMemo(() => {
     const nameMap = new Map(villagers.map((villager) => [villager.name, villager]));
 
     return Object.entries(farmer.friendships)
-      .map(([name, info]) => ({
-        name,
-        displayName: nameMap.get(name)?.displayName ?? name,
-        points: info.points,
-        hearts: heartsFromPoints(info.points),
-        status: info.status,
-        talkedToToday: info.talkedToToday,
-        giftsThisWeek: info.giftsThisWeek,
-      }))
+      .map(([name, info]) => {
+        const villager = nameMap.get(name);
+        const modGift = modGifts?.get(name.toLowerCase());
+        const profile: GiftProfile | null = villager
+          ? {
+              loves: villager.loves,
+              likes: villager.likes,
+              neutrals: villager.neutrals,
+              universalLikes: villager.universalLikes,
+            }
+          : (modGift ?? null);
+        return {
+          name,
+          displayName: villager?.displayName ?? name,
+          points: info.points,
+          hearts: heartsFromPoints(info.points),
+          status: info.status,
+          talkedToToday: info.talkedToToday,
+          giftsThisWeek: info.giftsThisWeek,
+          profile,
+        };
+      })
       .sort((a, b) => b.points - a.points);
-  }, [farmer.friendships, villagers]);
+  }, [farmer.friendships, villagers, modGifts]);
+
+  const handleGiftHover = (
+    row: (typeof rows)[number],
+    x: number,
+    y: number,
+  ): void => {
+    setGiftHover({
+      displayName: row.displayName,
+      sections: row.profile ? buildGiftSections(row.profile) : [],
+      x,
+      y,
+    });
+  };
 
   return (
     <Panel title={t('村民好感', 'Villager Friendships')} extra={t(`${rows.length} 位村民`, `${rows.length} villagers`)}>
       <ul className="list scroll">
         {rows.map((row) => (
           <li key={row.name} className="list-item">
-            <Portrait name={row.name} size={40} />
+            <span
+              className="portrait-wrap"
+              tabIndex={0}
+              onMouseEnter={(event) => handleGiftHover(row, event.clientX, event.clientY)}
+              onMouseMove={(event) => handleGiftHover(row, event.clientX, event.clientY)}
+              onMouseLeave={() => setGiftHover(null)}
+            >
+              <Portrait name={row.name} size={40} />
+            </span>
             <div className="list-item-main">
               <span className="list-item-title">{row.displayName}</span>
               <span className="list-item-sub">
@@ -186,6 +243,7 @@ export function FriendsPanel({ farmer, villagers }: { farmer: FarmerData; villag
           </li>
         ))}
       </ul>
+      <GiftTooltipPortal hover={giftHover} />
     </Panel>
   );
 }

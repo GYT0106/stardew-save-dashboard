@@ -55,6 +55,7 @@ const DESCRIPTION_OVERRIDES: Record<string, string> = {
   'Dried Fruit': '有嚼劲的果干。',
   'Dried Mushrooms': '一包美味蘑菇。',
   'Smoked Fish': '一整条鱼，烟熏风味恰到好处。',
+  'Large Goat Milk': '一加仑口感细腻的山羊奶。',
 };
 
 const TOOL_TYPES = new Set([

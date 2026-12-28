@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   CLOCK_ICON,
@@ -107,6 +107,43 @@ function StatRows({ rows }: { rows: TooltipStatLine[] }) {
 
 // 与原版一致的物品悬停提示（通过 portal 挂到 body，避免被面板样式影响定位）
 export function ItemTooltip({ tooltip }: { tooltip: TooltipState | null }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [placement, setPlacement] = useState<{ left: number; top: number } | null>(null);
+
+  // 按实际渲染尺寸把提示框限制在视口内，内容过长时可在提示框内滚动
+  useLayoutEffect(() => {
+    if (!tooltip) {
+      setPlacement(null);
+      return;
+    }
+    const el = ref.current;
+    if (!el) {
+      return;
+    }
+    const rect = el.getBoundingClientRect();
+    const left = Math.max(8, Math.min(tooltip.x + 18, window.innerWidth - rect.width - 8));
+    const top = Math.max(8, Math.min(tooltip.y + 18, window.innerHeight - rect.height - 8));
+    setPlacement((prev) => (prev && prev.left === left && prev.top === top ? prev : { left, top }));
+  }, [tooltip]);
+
+  useEffect(() => {
+    if (!tooltip) {
+      return;
+    }
+    const onWheel = (event: WheelEvent): void => {
+      const el = ref.current;
+      if (!el) {
+        return;
+      }
+      if (el.scrollHeight > el.clientHeight + 1) {
+        el.scrollTop += event.deltaY;
+        event.preventDefault();
+      }
+    };
+    window.addEventListener('wheel', onWheel, { passive: false });
+    return () => window.removeEventListener('wheel', onWheel);
+  }, [tooltip]);
+
   if (!tooltip) {
     return null;
   }
@@ -129,14 +166,16 @@ export function ItemTooltip({ tooltip }: { tooltip: TooltipState | null }) {
     (buffs.length > 0 ? buffs.length + 1 : 0) +
     (item.buffDuration ? 1 : 0) +
     (item.attachmentLines?.length ?? 0);
-  const estimatedHeight = Math.min(560, 46 + lineCount * 24);
+  const estimatedHeight = Math.min(window.innerHeight - 16, 46 + lineCount * 24);
 
   const width = 300;
-  const left = Math.max(8, Math.min(x + 18, window.innerWidth - width - 8));
-  const top = Math.max(8, Math.min(y + 18, window.innerHeight - estimatedHeight - 8));
+  const fallbackLeft = Math.max(8, Math.min(x + 18, window.innerWidth - width - 8));
+  const fallbackTop = Math.max(8, Math.min(y + 18, window.innerHeight - estimatedHeight - 8));
+  const left = placement?.left ?? fallbackLeft;
+  const top = placement?.top ?? fallbackTop;
 
   return createPortal(
-    <div className="item-tooltip" style={{ left, top }}>
+    <div ref={ref} className="item-tooltip" style={{ left, top }}>
       <div
         className={`item-tooltip-name${item.quality > 0 ? ` ${QUALITY_CLASS[item.quality] ?? 'q1'}` : ''}`}
       >

@@ -146,15 +146,27 @@ function fuzzyTokenMatch(text: string, token: string): boolean {
   return true;
 }
 
-// 空格分隔多个关键词时需全部匹配（中文名或英文名任一满足即可）
-function matchesKeyword(name: string, nameEn: string, keyword: string): boolean {
-  const tokens = keyword.split(/\s+/).filter(Boolean);
+// 同一组内用空格分隔多个关键词时需全部匹配（中文名或英文名任一满足即可）
+function matchesKeywordGroup(name: string, nameEn: string, group: string): boolean {
+  const tokens = group.split(/\s+/).filter(Boolean);
   if (tokens.length === 0) {
     return true;
   }
   const zh = name.toLowerCase();
   const en = nameEn.toLowerCase();
   return tokens.every((token) => fuzzyTokenMatch(zh, token) || fuzzyTokenMatch(en, token));
+}
+
+// 支持用中英文逗号分隔多组关键词，任意一组匹配即可（如“铱，金”同时搜索铱物品和金物品）
+function matchesKeyword(name: string, nameEn: string, keyword: string): boolean {
+  const groups = keyword
+    .split(/[,，]/)
+    .map((group) => group.trim())
+    .filter(Boolean);
+  if (groups.length === 0) {
+    return true;
+  }
+  return groups.some((group) => matchesKeywordGroup(name, nameEn, group));
 }
 
 function toTooltipItem(item: DisplayItem, objects: Map<string, ObjectDataEntry> | null): TooltipItem {
@@ -469,8 +481,8 @@ export function ChestPanel({ saveId, whichFarm, houseUpgradeLevel = 0 }: ChestPa
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           placeholder={t(
-            '搜索物品在哪个箱子里，例如：石头、上古种子…',
-            'Search for items in chests, e.g. Stone, Ancient Seed…',
+            '搜索物品，若多样物品可以用逗号隔开',
+            'Search items; separate multiple items with commas',
           )}
         />
         <div className="view-toggle">
