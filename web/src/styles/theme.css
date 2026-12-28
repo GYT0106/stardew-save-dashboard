@@ -199,6 +199,23 @@ select {
   font-size: 14px;
 }
 
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 7px;
+  min-width: 32px;
+  line-height: 1;
+}
+
+.icon-btn svg {
+  display: block;
+}
+
+.update-settings-btn.off {
+  opacity: 0.5;
+}
+
 .btn.active {
   background: linear-gradient(180deg, #cfe6a8 0%, #a9d27e 100%);
   border-color: var(--accent-dark);
@@ -959,6 +976,31 @@ select {
   color: #6b1f10;
   font-size: 16px;
   line-height: 1.6;
+}
+
+.update-box {
+  padding: 12px 14px;
+  border: 3px solid var(--wood-dark);
+  background: #fff6e0;
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.update-box-title {
+  margin: 0;
+}
+
+.update-notes {
+  margin: 8px 0 0;
+  padding-top: 8px;
+  border-top: 2px dashed rgba(122, 83, 48, 0.45);
+  max-height: 220px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--ink-soft);
 }
 
 /* ---------- 编辑模式 ---------- */

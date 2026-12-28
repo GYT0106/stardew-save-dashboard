@@ -252,6 +252,14 @@ public sealed class HttpServer : IDisposable
                 await HandleOpenAsync(request, response).ConfigureAwait(false);
                 return false;
 
+            case "update":
+                await HandleUpdateCheckAsync(response, token).ConfigureAwait(false);
+                return false;
+
+            case "openurl":
+                await HandleOpenUrlAsync(request, response).ConfigureAwait(false);
+                return false;
+
             default:
                 await WriteErrorAsync(response, 404, "unknown api").ConfigureAwait(false);
                 return false;
@@ -800,6 +808,38 @@ public sealed class HttpServer : IDisposable
         try
         {
             Process.Start(new ProcessStartInfo("explorer.exe", $"\"{dir}\"") { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            await WriteErrorAsync(response, 500, ex.Message).ConfigureAwait(false);
+            return;
+        }
+
+        await WriteJsonAsync(response, new { ok = true }).ConfigureAwait(false);
+    }
+
+    private async Task HandleUpdateCheckAsync(HttpListenerResponse response, CancellationToken token)
+    {
+        var result = await UpdateService.CheckAsync(token).ConfigureAwait(false);
+        await WriteJsonAsync(response, result).ConfigureAwait(false);
+    }
+
+    private async Task HandleOpenUrlAsync(HttpListenerRequest request, HttpListenerResponse response)
+    {
+        var raw = request.QueryString["url"];
+        if (string.IsNullOrWhiteSpace(raw) ||
+            !Uri.TryCreate(raw, UriKind.Absolute, out var uri) ||
+            uri.Scheme != Uri.UriSchemeHttps ||
+            !uri.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase) ||
+            !uri.AbsolutePath.StartsWith($"/{UpdateService.RepoOwner}/{UpdateService.RepoName}", StringComparison.OrdinalIgnoreCase))
+        {
+            await WriteErrorAsync(response, 400, "invalid url").ConfigureAwait(false);
+            return;
+        }
+
+        try
+        {
+            Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
         }
         catch (Exception ex)
         {

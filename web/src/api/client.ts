@@ -193,6 +193,31 @@ export async function fetchModNpcGifts(): Promise<ModNpcGiftsResponse> {
   return (await res.json()) as ModNpcGiftsResponse;
 }
 
+export interface UpdateCheckResponse {
+  currentVersion: string;
+  latestVersion?: string | null;
+  hasUpdate: boolean;
+  releaseName?: string | null;
+  releaseUrl?: string | null;
+  downloadUrl?: string | null;
+  releaseNotes?: string | null;
+  publishedAt?: string | null;
+  error?: string | null;
+}
+
+export async function checkForUpdate(): Promise<UpdateCheckResponse> {
+  const res = await fetch('/api/update/check');
+  if (!res.ok) {
+    throw new Error(`update check failed: ${res.status}`);
+  }
+  return (await res.json()) as UpdateCheckResponse;
+}
+
+export async function openExternalUrl(url: string): Promise<boolean> {
+  const res = await fetch(`/api/openurl?url=${encodeURIComponent(url)}`);
+  return res.ok;
+}
+
 export function modAssetUrl(path: string): string {
   return `/api/modasset?path=${encodeURIComponent(path)}`;
 }

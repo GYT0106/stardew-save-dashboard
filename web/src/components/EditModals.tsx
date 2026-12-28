@@ -41,7 +41,7 @@ interface ModalShellProps {
   children: ReactNode;
 }
 
-function ModalShell({ title, subtitle, onClose, children }: ModalShellProps) {
+export function ModalShell({ title, subtitle, onClose, children }: ModalShellProps) {
   useEffect(() => {
     const handler = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { fetchWeather, openSaveFolder, type WeatherResponse } from './api/client';
+import { fetchWeather, openSaveFolder, type UpdateCheckResponse, type WeatherResponse } from './api/client';
 import { BirthdayPanel } from './components/BirthdayPanel';
 import { ChestPanel } from './components/ChestPanel';
 import { CollectionModal } from './components/CollectionModal';
@@ -15,6 +15,7 @@ import { Panel } from './components/Panel';
 import { PlayerInventory } from './components/PlayerInventory';
 import { SaveSwitcher } from './components/SaveSwitcher';
 import { SchedulePanel } from './components/SchedulePanel';
+import { UpdateModal } from './components/UpdateModal';
 import { WeatherIcon, weatherLabel } from './components/WeatherIcon';
 import { useSaves } from './hooks/useSaves';
 import type { CollectionKey } from './lib/collections';
@@ -24,6 +25,7 @@ import { t } from './lib/i18n';
 import { loadVillagers, type VillagerInfo } from './lib/npc';
 import { formatPlaytime } from './lib/save';
 import { initUiTextures } from './lib/uiTextures';
+import { checkDailyUpdate, isUpdateCheckEnabled, setUpdateCheckEnabled } from './lib/update';
 
 type Tab = 'home' | 'stats';
 type EditTarget = 'money' | 'favorite' | 'appearance' | null;
@@ -41,6 +43,8 @@ export default function App() {
   const [editTarget, setEditTarget] = useState<EditTarget>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [weather, setWeather] = useState<WeatherResponse | null>(null);
+  const [updateEnabled, setUpdateEnabled] = useState(() => isUpdateCheckEnabled());
+  const [updateInfo, setUpdateInfo] = useState<UpdateCheckResponse | null>(null);
 
   useEffect(() => {
     void initUiTextures().then((result) => {
@@ -49,6 +53,37 @@ export default function App() {
       }
     });
   }, []);
+
+  // 每天首次启动检查一次更新
+  useEffect(() => {
+    let cancelled = false;
+    void checkDailyUpdate().then((result) => {
+      if (!cancelled && result) {
+        setUpdateInfo(result);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const toggleUpdateCheck = (): void => {
+    const next = !updateEnabled;
+    setUpdateEnabled(next);
+    setUpdateCheckEnabled(next);
+    setNotice(
+      next
+        ? t('已开启检查更新（每天首次启动检测一次）', 'Update checks enabled (checked once on first launch each day)')
+        : t('已关闭检查更新', 'Update checks disabled'),
+    );
+    if (next) {
+      void checkDailyUpdate().then((result) => {
+        if (result) {
+          setUpdateInfo(result);
+        }
+      });
+    }
+  };
 
   useEffect(() => {
     if (!state?.game.hasAssets) {
@@ -155,6 +190,38 @@ export default function App() {
           <div className="topbar-title">
             <h1>{t('星露谷存档仪表盘-by天天', 'Stardew Valley Save Dashboard by Tiantian')}</h1>
           </div>
+
+          <button
+            type="button"
+            className={`btn small icon-btn update-settings-btn${updateEnabled ? '' : ' off'}`}
+            onClick={toggleUpdateCheck}
+            title={
+              updateEnabled
+                ? t('设置：检查更新已开启（点击关闭）', 'Settings: update checks enabled (click to disable)')
+                : t('设置：检查更新已关闭（点击开启）', 'Settings: update checks disabled (click to enable)')
+            }
+            aria-label={
+              updateEnabled
+                ? t('关闭检查更新', 'Disable update checks')
+                : t('开启检查更新', 'Enable update checks')
+            }
+            aria-pressed={updateEnabled}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              width="16"
+              height="16"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="3" />
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+            </svg>
+          </button>
 
           <button type="button" className="btn small" onClick={() => void refresh()}>
             {t('立即刷新', 'Refresh Now')}
@@ -392,6 +459,8 @@ export default function App() {
           onSaved={handleSaved}
         />
       ) : null}
+
+      {updateInfo ? <UpdateModal info={updateInfo} onClose={() => setUpdateInfo(null)} /> : null}
     </div>
   );
 }
