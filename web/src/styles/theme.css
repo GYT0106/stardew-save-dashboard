@@ -119,6 +119,12 @@ select {
   margin-right: auto;
 }
 
+.topbar-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
 .topbar-title h1 {
   margin: 0;
   font-size: 22px;
@@ -1037,6 +1043,43 @@ select {
   color: var(--ink-soft);
   padding-top: 8px;
   border-top: 2px dashed rgba(122, 83, 48, 0.4);
+}
+
+.settings-feedback {
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.settings-feedback.ok {
+  color: #2f6b1f;
+}
+
+.settings-feedback.error {
+  color: #a33a24;
+}
+
+.settings-repo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 10px;
+  border-top: 2px dashed rgba(122, 83, 48, 0.4);
+}
+
+.settings-link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: #7a3f12;
+  font: inherit;
+  font-size: 14px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.settings-link:hover {
+  color: #a05a1f;
 }
 
 .pixel-switch {

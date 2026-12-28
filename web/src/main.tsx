@@ -13,7 +13,7 @@ if (!container) {
 void initLanguage().finally(() => {
   const english = isEnglish();
   document.documentElement.lang = english ? 'en' : 'zh-CN';
-  document.title = english ? 'Stardew Valley Save Dashboard by Tiantian' : '星露谷存档仪表盘-by天天';
+  document.title = english ? 'Stardew Valley Save Dashboard by GYT0106' : '星露谷存档仪表盘-byGYT0106';
   createRoot(container).render(
     <StrictMode>
       <App />

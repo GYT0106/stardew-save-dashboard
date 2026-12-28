@@ -8,9 +8,9 @@ A local Stardew Valley save viewer with a pixel-style UI (WPF + WebView2 + React
 
 ## 下载 / Download
 
-前往 [Releases](https://github.com/GYT0106/stardew-save-dashboard/releases) 下载最新的 `StardewSaveDashboard-byTiantian.exe`（星露谷存档仪表盘-by天天），双击即可运行（Windows 10/11 x64，需要 WebView2 Runtime，Win11 自带）。
+前往 [Releases](https://github.com/GYT0106/stardew-save-dashboard/releases) 下载最新的 `StardewSaveDashboard-byGYT0106.exe`（星露谷存档仪表盘-byGYT0106），双击即可运行（Windows 10/11 x64，需要 WebView2 Runtime，Win11 自带）。
 
-Download the latest `StardewSaveDashboard-byTiantian.exe` from [Releases](https://github.com/GYT0106/stardew-save-dashboard/releases). It is a single-file executable for Windows 10/11 x64 and requires WebView2 Runtime (preinstalled on Windows 11).
+Download the latest `StardewSaveDashboard-byGYT0106.exe` from [Releases](https://github.com/GYT0106/stardew-save-dashboard/releases). It is a single-file executable for Windows 10/11 x64 and requires WebView2 Runtime (preinstalled on Windows 11).
 
 ## 功能 / Features
 
@@ -21,7 +21,7 @@ Download the latest `StardewSaveDashboard-byTiantian.exe` from [Releases](https:
 - 村民好感、生日提醒、礼物偏好与日程检索 / Friendships, birthdays, gift preferences and schedules
 - 存档编辑（金币/最爱/外观），自动备份原存档 / Save editing (money/favorite/appearance) with automatic backups
 - 适配原版与模组物品、头像、村民 / Supports vanilla and modded items, portraits and NPCs
-- 每天首次启动自动检查更新，可在顶部左侧设置中开关 / Daily update check, toggleable in Settings (top-left gear icon)
+- 每天首次启动自动检查更新，设置中可开关或手动检查，并记忆窗口大小与位置 / Daily update check (toggle or manual check in Settings), remembers window size and position
 
 ## 截图 / Screenshots
 
@@ -33,7 +33,9 @@ Download the latest `StardewSaveDashboard-byTiantian.exe` from [Releases](https:
 | --- | --- |
 | ![收集详情](docs/screenshots/collection-crop.png) | ![物品栏](docs/screenshots/inventory.png) |
 
-![箱子与物品](docs/screenshots/chests.png)
+| 箱子与物品 / Chests | 设置 / Settings |
+| --- | --- |
+| ![箱子与物品](docs/screenshots/chests.png) | ![设置](docs/screenshots/settings.png) |
 
 ## 从源码构建 / Build from Source
 
@@ -44,9 +46,9 @@ npm --prefix web install
 pwsh -NoProfile -ExecutionPolicy Bypass -File publish.ps1
 ```
 
-生成文件位于 `release/星露谷存档仪表盘-by天天.exe`。
+生成文件位于 `release/星露谷存档仪表盘-byGYT0106.exe`。
 
-The output executable is written to `release/星露谷存档仪表盘-by天天.exe`.
+The output executable is written to `release/星露谷存档仪表盘-byGYT0106.exe`.
 
 ## 说明 / Notes
 

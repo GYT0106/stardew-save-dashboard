@@ -11,11 +11,11 @@
     <Version>1.0.0</Version>
     <InvariantGlobalization>false</InvariantGlobalization>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
-    <AssemblyTitle>星露谷存档仪表盘-by天天</AssemblyTitle>
-    <Product>星露谷存档仪表盘-by天天</Product>
-    <Company>by天天</Company>
-    <Authors>天天</Authors>
-    <Description>星露谷存档仪表盘 - 自动识别存档、查看角色与物品、实时监听的本地工具（by天天）</Description>
+    <AssemblyTitle>星露谷存档仪表盘-byGYT0106</AssemblyTitle>
+    <Product>星露谷存档仪表盘-byGYT0106</Product>
+    <Company>byGYT0106</Company>
+    <Authors>GYT0106</Authors>
+    <Description>星露谷存档仪表盘 - 自动识别存档、查看角色与物品、实时监听的本地工具（byGYT0106）</Description>
   </PropertyGroup>
 
   <ItemGroup>

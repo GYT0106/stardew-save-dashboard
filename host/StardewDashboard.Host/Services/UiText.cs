@@ -21,7 +21,7 @@ public static class UiText
 
     public static string T(string zh, string en) => IsEnglish ? en : zh;
 
-    public static string AppTitle => T("星露谷存档仪表盘-by天天", "Stardew Valley Save Dashboard by Tiantian");
+    public static string AppTitle => T("星露谷存档仪表盘-byGYT0106", "Stardew Valley Save Dashboard by GYT0106");
 
     public static string AppName => T("星露谷存档仪表盘", "Stardew Valley Save Dashboard");
 }
