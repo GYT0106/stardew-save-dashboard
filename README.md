@@ -21,7 +21,7 @@ Download the latest `StardewSaveDashboard-byTiantian.exe` from [Releases](https:
 - 村民好感、生日提醒、礼物偏好与日程检索 / Friendships, birthdays, gift preferences and schedules
 - 存档编辑（金币/最爱/外观），自动备份原存档 / Save editing (money/favorite/appearance) with automatic backups
 - 适配原版与模组物品、头像、村民 / Supports vanilla and modded items, portraits and NPCs
-- 每天首次启动自动检查更新，可用顶部齿轮开关 / Daily update check, toggleable via the gear icon
+- 每天首次启动自动检查更新，可在顶部左侧设置中开关 / Daily update check, toggleable in Settings (top-left gear icon)
 
 ## 截图 / Screenshots
 
