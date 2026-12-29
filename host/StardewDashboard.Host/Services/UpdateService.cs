@@ -5,6 +5,7 @@ using System.Net.Http;
 using System.Reflection;
 using System.Text;
 using System.Text.Json;
+using Microsoft.Win32;
 
 namespace StardewDashboard.Services;
 
@@ -92,7 +93,7 @@ public static class UpdateService
 
     private static HttpClient CreateClient()
     {
-        var client = new HttpClient { Timeout = TimeSpan.FromSeconds(12) };
+        var client = new HttpClient(CreateHandler()) { Timeout = TimeSpan.FromSeconds(12) };
         client.DefaultRequestHeaders.UserAgent.ParseAdd("StardewSaveDashboard/" + CurrentVersion);
         client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
         return client;
@@ -100,9 +101,198 @@ public static class UpdateService
 
     private static HttpClient CreateDownloadClient()
     {
-        var client = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
+        var client = new HttpClient(CreateHandler()) { Timeout = TimeSpan.FromMinutes(10) };
         client.DefaultRequestHeaders.UserAgent.ParseAdd("StardewSaveDashboard/" + CurrentVersion);
         return client;
+    }
+
+    private static HttpClientHandler CreateHandler()
+    {
+        return new HttpClientHandler
+        {
+            UseProxy = true,
+            Proxy = new SystemProxy(),
+            DefaultProxyCredentials = CredentialCache.DefaultCredentials,
+        };
+    }
+
+    // 跟随系统代理：每次请求时重新读取 Windows 系统代理设置（代理软件开启“系统代理”时走代理），
+    // 没有系统代理时回退到默认代理/环境变量
+    private sealed class SystemProxy : IWebProxy
+    {
+        public ICredentials? Credentials { get; set; } = CredentialCache.DefaultCredentials;
+
+        public Uri GetProxy(Uri destination)
+        {
+            var windowsProxy = TryGetWindowsSystemProxy(destination);
+            if (windowsProxy is not null)
+            {
+                return windowsProxy;
+            }
+
+            try
+            {
+                var system = WebRequest.GetSystemWebProxy();
+                if (system is not null && !system.IsBypassed(destination))
+                {
+                    var proxy = system.GetProxy(destination);
+                    if (proxy is not null && proxy != destination)
+                    {
+                        return proxy;
+                    }
+                }
+            }
+            catch
+            {
+                // 读取系统代理失败时继续尝试默认代理
+            }
+
+            try
+            {
+                var fallback = HttpClient.DefaultProxy;
+                if (fallback is not null && !fallback.IsBypassed(destination))
+                {
+                    var proxy = fallback.GetProxy(destination);
+                    if (proxy is not null && proxy != destination)
+                    {
+                        return proxy;
+                    }
+                }
+            }
+            catch
+            {
+                // ignore
+            }
+
+            return destination;
+        }
+
+        public bool IsBypassed(Uri host)
+        {
+            if (TryGetWindowsSystemProxy(host) is not null)
+            {
+                return false;
+            }
+
+            try
+            {
+                var system = WebRequest.GetSystemWebProxy();
+                if (system is not null && !system.IsBypassed(host))
+                {
+                    var proxy = system.GetProxy(host);
+                    if (proxy is not null && proxy != host)
+                    {
+                        return false;
+                    }
+                }
+            }
+            catch
+            {
+                // ignore
+            }
+
+            try
+            {
+                var fallback = HttpClient.DefaultProxy;
+                if (fallback is not null && !fallback.IsBypassed(host))
+                {
+                    var proxy = fallback.GetProxy(host);
+                    if (proxy is not null && proxy != host)
+                    {
+                        return false;
+                    }
+                }
+            }
+            catch
+            {
+                // ignore
+            }
+
+            return true;
+        }
+
+        // 直接读取 Windows“Internet 设置”里的系统代理（代理软件开启“系统代理”时写入这里），
+        // 每次请求重新读取，避免缓存导致应用启动后开启代理不生效
+        private static Uri? TryGetWindowsSystemProxy(Uri destination)
+        {
+            try
+            {
+                using var key = Registry.CurrentUser.OpenSubKey(
+                    @"Software\Microsoft\Windows\CurrentVersion\Internet Settings");
+                if (key is null)
+                {
+                    return null;
+                }
+
+                var enableValue = key.GetValue("ProxyEnable");
+                if (enableValue is null || Convert.ToInt32(enableValue) == 0)
+                {
+                    return null;
+                }
+
+                if (key.GetValue("ProxyServer") is not string raw || string.IsNullOrWhiteSpace(raw))
+                {
+                    return null;
+                }
+
+                var proxyText = ParseProxyServer(raw, destination.Scheme);
+                if (string.IsNullOrWhiteSpace(proxyText))
+                {
+                    return null;
+                }
+
+                if (!proxyText.Contains("://", StringComparison.Ordinal))
+                {
+                    proxyText = "http://" + proxyText;
+                }
+
+                return Uri.TryCreate(proxyText, UriKind.Absolute, out var uri) ? uri : null;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        // ProxyServer 可能是 "host:port" 或 "http=host:port;https=host:port" 形式
+        private static string? ParseProxyServer(string raw, string scheme)
+        {
+            var trimmed = raw.Trim();
+            if (!trimmed.Contains('='))
+            {
+                return trimmed;
+            }
+
+            var want = scheme.Equals("https", StringComparison.OrdinalIgnoreCase) ? "https" : "http";
+            string? fallback = null;
+            foreach (var part in trimmed.Split(';', StringSplitOptions.RemoveEmptyEntries))
+            {
+                var index = part.IndexOf('=');
+                if (index <= 0)
+                {
+                    continue;
+                }
+
+                var key = part[..index].Trim();
+                var value = part[(index + 1)..].Trim();
+                if (value.Length == 0)
+                {
+                    continue;
+                }
+
+                if (key.Equals(want, StringComparison.OrdinalIgnoreCase))
+                {
+                    return value;
+                }
+
+                if (key.Equals("http", StringComparison.OrdinalIgnoreCase) && fallback is null)
+                {
+                    fallback = value;
+                }
+            }
+
+            return fallback ?? trimmed;
+        }
     }
 
     // 下载新的 exe 到临时目录，并启动后台脚本等待当前进程退出后替换并重启
