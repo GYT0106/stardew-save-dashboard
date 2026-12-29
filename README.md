@@ -8,9 +8,9 @@ A local Stardew Valley save viewer with a pixel-style UI (WPF + WebView2 + React
 
 ## 下载 / Download
 
-前往 [Releases](https://github.com/GYT0106/stardew-save-dashboard/releases) 下载最新的 `StardewSaveDashboard-byGYT0106.exe`（星露谷存档仪表盘-byGYT0106），双击即可运行（Windows 10/11 x64，需要 WebView2 Runtime，Win11 自带）。
+前往 [Releases](https://github.com/GYT0106/stardew-save-dashboard/releases) 下载最新的 `StardewSaveDashboard.exe`（星露谷存档仪表盘），双击即可运行（Windows 10/11 x64，需要 WebView2 Runtime，Win11 自带）。
 
-Download the latest `StardewSaveDashboard-byGYT0106.exe` from [Releases](https://github.com/GYT0106/stardew-save-dashboard/releases). It is a single-file executable for Windows 10/11 x64 and requires WebView2 Runtime (preinstalled on Windows 11).
+Download the latest `StardewSaveDashboard.exe` from [Releases](https://github.com/GYT0106/stardew-save-dashboard/releases). It is a single-file executable for Windows 10/11 x64 and requires WebView2 Runtime (preinstalled on Windows 11).
 
 ## 功能 / Features
 
