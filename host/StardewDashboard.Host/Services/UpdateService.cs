@@ -21,6 +21,16 @@ public sealed class UpdateCheckResult
     public string? Error { get; set; }
 }
 
+public sealed class UpdateProgress
+{
+    public bool Active { get; set; }
+    public string Phase { get; set; } = "idle";
+    public long Received { get; set; }
+    public long Total { get; set; }
+    public int Percent { get; set; } = -1;
+    public string? Error { get; set; }
+}
+
 // 从 GitHub Releases 检查最新版本
 public static class UpdateService
 {
@@ -30,6 +40,40 @@ public static class UpdateService
 
     private static readonly HttpClient Http = CreateClient();
     private static readonly HttpClient DownloadClient = CreateDownloadClient();
+    private static readonly object ProgressGate = new();
+    private static UpdateProgress _progress = new();
+    private static CancellationTokenSource? _installCts;
+
+    public static UpdateProgress GetProgress()
+    {
+        lock (ProgressGate)
+        {
+            return new UpdateProgress
+            {
+                Active = _progress.Active,
+                Phase = _progress.Phase,
+                Received = _progress.Received,
+                Total = _progress.Total,
+                Percent = _progress.Percent,
+                Error = _progress.Error,
+            };
+        }
+    }
+
+    // 取消正在进行的更新下载；没有进行中的下载时返回 false
+    public static bool CancelInstall()
+    {
+        lock (ProgressGate)
+        {
+            if (_installCts is null || _installCts.IsCancellationRequested)
+            {
+                return false;
+            }
+
+            _installCts.Cancel();
+            return true;
+        }
+    }
 
     public static string CurrentVersion
     {
@@ -107,30 +151,70 @@ public static class UpdateService
             File.Delete(downloadPath);
         }
 
-        using (var response = await DownloadClient.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false))
+        CancellationTokenSource cts;
+        lock (ProgressGate)
         {
-            response.EnsureSuccessStatusCode();
-            await using var stream = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
-            await using var file = File.Create(downloadPath);
-            await stream.CopyToAsync(file, token).ConfigureAwait(false);
+            if (_installCts is not null)
+            {
+                throw new InvalidOperationException("已有更新正在下载中");
+            }
+
+            cts = CancellationTokenSource.CreateLinkedTokenSource(token);
+            _installCts = cts;
+            _progress = new UpdateProgress
+            {
+                Active = true,
+                Phase = "downloading",
+                Received = 0,
+                Total = -1,
+                Percent = -1,
+            };
         }
 
-        var info = new FileInfo(downloadPath);
-        if (info.Length < 1024 * 1024)
+        try
         {
-            try
+            using (var response = await DownloadClient.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, cts.Token).ConfigureAwait(false))
             {
-                File.Delete(downloadPath);
-            }
-            catch
-            {
-                // ignore
-            }
-            throw new InvalidOperationException("下载的更新文件无效");
-        }
+                response.EnsureSuccessStatusCode();
+                var total = response.Content.Headers.ContentLength ?? -1;
+                lock (ProgressGate)
+                {
+                    _progress.Total = total;
+                }
 
-        var scriptPath = Path.Combine(tempDir, "apply-update.ps1");
-        var script = """
+                await using var stream = await response.Content.ReadAsStreamAsync(cts.Token).ConfigureAwait(false);
+                await using var file = File.Create(downloadPath);
+                var buffer = new byte[81920];
+                long received = 0;
+                int read;
+                while ((read = await stream.ReadAsync(buffer.AsMemory(0, buffer.Length), cts.Token).ConfigureAwait(false)) > 0)
+                {
+                    await file.WriteAsync(buffer.AsMemory(0, read), cts.Token).ConfigureAwait(false);
+                    received += read;
+                    lock (ProgressGate)
+                    {
+                        _progress.Received = received;
+                        _progress.Percent = total > 0 ? (int)Math.Min(100, received * 100 / total) : -1;
+                    }
+                }
+            }
+
+            lock (ProgressGate)
+            {
+                _installCts = null;
+                _progress.Phase = "preparing";
+                _progress.Percent = 100;
+            }
+
+            var info = new FileInfo(downloadPath);
+            if (info.Length < 1024 * 1024)
+            {
+                TryDelete(downloadPath);
+                throw new InvalidOperationException("下载的更新文件无效");
+            }
+
+            var scriptPath = Path.Combine(tempDir, "apply-update.ps1");
+            var script = """
 $ErrorActionPreference = 'SilentlyContinue'
 $target = '__TARGET__'
 $source = '__SOURCE__'
@@ -152,19 +236,74 @@ Start-Process -FilePath $target
 Remove-Item -LiteralPath $source -Force
 Remove-Item -LiteralPath $PSCommandPath -Force
 """;
-        script = script
-            .Replace("__TARGET__", target.Replace("'", "''"))
-            .Replace("__SOURCE__", downloadPath.Replace("'", "''"))
-            .Replace("__PID__", Environment.ProcessId.ToString());
-        File.WriteAllText(scriptPath, script, new UTF8Encoding(true));
+            script = script
+                .Replace("__TARGET__", target.Replace("'", "''"))
+                .Replace("__SOURCE__", downloadPath.Replace("'", "''"))
+                .Replace("__PID__", Environment.ProcessId.ToString());
+            File.WriteAllText(scriptPath, script, new UTF8Encoding(true));
 
-        Process.Start(new ProcessStartInfo(
-            "powershell.exe",
-            $"-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{scriptPath}\"")
+            Process.Start(new ProcessStartInfo(
+                "powershell.exe",
+                $"-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{scriptPath}\"")
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            });
+
+            lock (ProgressGate)
+            {
+                _progress.Active = false;
+                _progress.Phase = "done";
+                _progress.Percent = 100;
+            }
+        }
+        catch (OperationCanceledException) when (cts.IsCancellationRequested)
         {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-        });
+            TryDelete(downloadPath);
+            lock (ProgressGate)
+            {
+                _progress = new UpdateProgress { Active = false, Phase = "cancelled" };
+            }
+
+            throw new OperationCanceledException("已取消下载", cts.Token);
+        }
+        catch (Exception ex)
+        {
+            TryDelete(downloadPath);
+            lock (ProgressGate)
+            {
+                _progress = new UpdateProgress { Active = false, Phase = "error", Error = ex.Message };
+            }
+
+            throw;
+        }
+        finally
+        {
+            lock (ProgressGate)
+            {
+                if (ReferenceEquals(_installCts, cts))
+                {
+                    _installCts = null;
+                }
+            }
+
+            cts.Dispose();
+        }
+    }
+
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+        catch
+        {
+            // ignore
+        }
     }
 
     public static async Task<UpdateCheckResult> CheckAsync(CancellationToken token)

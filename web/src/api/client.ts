@@ -222,6 +222,7 @@ export async function openExternalUrl(url: string): Promise<boolean> {
 
 export interface InstallUpdateResponse {
   ok: boolean;
+  cancelled?: boolean;
   error?: string | null;
 }
 
@@ -239,6 +240,36 @@ export async function installUpdate(url: string): Promise<InstallUpdateResponse>
     return (await res.json()) as InstallUpdateResponse;
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+export interface UpdateProgress {
+  active: boolean;
+  phase: string;
+  received: number;
+  total: number;
+  percent: number;
+  error?: string | null;
+}
+
+export async function fetchUpdateProgress(): Promise<UpdateProgress | null> {
+  try {
+    const res = await fetch('/api/update/progress');
+    if (!res.ok) {
+      return null;
+    }
+    return (await res.json()) as UpdateProgress;
+  } catch {
+    return null;
+  }
+}
+
+export async function cancelUpdate(): Promise<boolean> {
+  try {
+    const res = await fetch('/api/update/cancel', { method: 'POST' });
+    return res.ok;
+  } catch {
+    return false;
   }
 }
 

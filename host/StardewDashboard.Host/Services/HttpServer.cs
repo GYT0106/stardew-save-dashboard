@@ -255,14 +255,29 @@ public sealed class HttpServer : IDisposable
                 return false;
 
             case "update":
-                if (segments.Length >= 3 && segments[2].Equals("install", StringComparison.OrdinalIgnoreCase))
+                if (segments.Length >= 3)
                 {
-                    await HandleUpdateInstallAsync(request, response, token).ConfigureAwait(false);
+                    var action = segments[2].ToLowerInvariant();
+                    if (action == "install")
+                    {
+                        await HandleUpdateInstallAsync(request, response, token).ConfigureAwait(false);
+                        return false;
+                    }
+
+                    if (action == "cancel")
+                    {
+                        await HandleUpdateCancelAsync(request, response).ConfigureAwait(false);
+                        return false;
+                    }
+
+                    if (action == "progress")
+                    {
+                        await WriteJsonAsync(response, UpdateService.GetProgress()).ConfigureAwait(false);
+                        return false;
+                    }
                 }
-                else
-                {
-                    await HandleUpdateCheckAsync(response, token).ConfigureAwait(false);
-                }
+
+                await HandleUpdateCheckAsync(response, token).ConfigureAwait(false);
                 return false;
 
             case "openurl":
@@ -865,10 +880,26 @@ public sealed class HttpServer : IDisposable
                 }
             });
         }
+        catch (OperationCanceledException)
+        {
+            await WriteJsonAsync(response, new { ok = false, cancelled = true }).ConfigureAwait(false);
+        }
         catch (Exception ex)
         {
             await WriteErrorAsync(response, 500, ex.Message).ConfigureAwait(false);
         }
+    }
+
+    private async Task HandleUpdateCancelAsync(HttpListenerRequest request, HttpListenerResponse response)
+    {
+        if (!string.Equals(request.HttpMethod, "POST", StringComparison.OrdinalIgnoreCase))
+        {
+            await WriteErrorAsync(response, 405, UiText.T("仅支持 POST", "POST only")).ConfigureAwait(false);
+            return;
+        }
+
+        var cancelled = UpdateService.CancelInstall();
+        await WriteJsonAsync(response, new { ok = true, cancelled }).ConfigureAwait(false);
     }
 
     private async Task HandleOpenUrlAsync(HttpListenerRequest request, HttpListenerResponse response)
