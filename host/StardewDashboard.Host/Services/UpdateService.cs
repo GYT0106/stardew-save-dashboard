@@ -108,11 +108,12 @@ public static class UpdateService
 
     private static HttpClientHandler CreateHandler()
     {
+        // 注意：不要设置 DefaultProxyCredentials（默认凭据），否则经 Clash 等本地代理
+        // 下载 release-assets 时会触发 “SSL connection could not be established / unexpected EOF”
         return new HttpClientHandler
         {
             UseProxy = true,
             Proxy = new SystemProxy(),
-            DefaultProxyCredentials = CredentialCache.DefaultCredentials,
         };
     }
 
@@ -120,7 +121,7 @@ public static class UpdateService
     // 没有系统代理时回退到默认代理/环境变量
     private sealed class SystemProxy : IWebProxy
     {
-        public ICredentials? Credentials { get; set; } = CredentialCache.DefaultCredentials;
+        public ICredentials? Credentials { get; set; }
 
         public Uri GetProxy(Uri destination)
         {
