@@ -4,12 +4,47 @@ import { t } from '../lib/i18n';
 import { skipVersion } from '../lib/update';
 import { ModalShell } from './EditModals';
 
+interface NoteBlock {
+  kind: 'heading' | 'item' | 'text';
+  text: string;
+}
+
+function cleanMarkdown(text: string): string {
+  return text
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .trim();
+}
+
+// 把 GitHub Release 的 Markdown 正文解析成简单的标题/条目/段落，便于在弹窗中排版
+function parseReleaseNotes(raw: string): NoteBlock[] {
+  const blocks: NoteBlock[] = [];
+  for (const line of raw.replace(/\r\n/g, '\n').split('\n')) {
+    const trimmed = line.trim();
+    if (!trimmed) {
+      continue;
+    }
+    if (/^#{1,6}\s+/.test(trimmed)) {
+      blocks.push({ kind: 'heading', text: cleanMarkdown(trimmed.replace(/^#{1,6}\s+/, '')) });
+    } else if (/^[-*+]\s+/.test(trimmed)) {
+      blocks.push({ kind: 'item', text: cleanMarkdown(trimmed.replace(/^[-*+]\s+/, '')) });
+    } else if (/^\d+[.)]\s+/.test(trimmed)) {
+      blocks.push({ kind: 'item', text: cleanMarkdown(trimmed.replace(/^\d+[.)]\s+/, '')) });
+    } else {
+      blocks.push({ kind: 'text', text: cleanMarkdown(trimmed) });
+    }
+  }
+  return blocks;
+}
+
 export function UpdateModal({ info, onClose }: { info: UpdateCheckResponse; onClose: () => void }) {
   const [installing, setInstalling] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const latest = info.latestVersion ?? '';
   const notes = (info.releaseNotes ?? '').trim();
+  const blocks = parseReleaseNotes(notes);
   const targetUrl = info.downloadUrl ?? info.releaseUrl ?? '';
 
   const handleIgnore = (): void => {
@@ -47,7 +82,37 @@ export function UpdateModal({ info, onClose }: { info: UpdateCheckResponse; onCl
             `Stardew Valley Save Dashboard v${latest} is available. Update now?`,
           )}
         </p>
-        {notes ? <pre className="update-notes">{notes}</pre> : null}
+        <div className="update-notes">
+          <span className="update-notes-title">{t('本次更新内容', "What's New")}</span>
+          {blocks.length > 0 ? (
+            <div className="update-notes-body">
+              {blocks.map((block, index) => {
+                if (block.kind === 'item') {
+                  return (
+                    <div className="update-notes-item" key={index}>
+                      <span className="update-notes-bullet">•</span>
+                      <span>{block.text}</span>
+                    </div>
+                  );
+                }
+                if (block.kind === 'heading') {
+                  return (
+                    <p className="update-notes-heading" key={index}>
+                      {block.text}
+                    </p>
+                  );
+                }
+                return (
+                  <p className="update-notes-text" key={index}>
+                    {block.text}
+                  </p>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="update-notes-empty">{t('暂无更新说明', 'No release notes provided.')}</p>
+          )}
+        </div>
         {installing && !done ? (
           <p className="update-status">{t('正在下载新版本，请稍候…', 'Downloading the new version, please wait…')}</p>
         ) : null}

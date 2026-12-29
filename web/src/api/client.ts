@@ -21,6 +21,8 @@ export interface GameDto {
 export interface StateDto {
   game: GameDto;
   savesRoot: string | null;
+  customSavesRoot: boolean;
+  currentVersion: string;
   backupsRoot: string | null;
   saves: SaveDto[];
   revision: number;
@@ -377,6 +379,40 @@ export async function editSave(id: string, payload: EditPayload): Promise<EditRe
   }
 
   return data;
+}
+
+export interface SaveFolderResponse {
+  ok: boolean;
+  cancelled?: boolean;
+  root?: string | null;
+  count?: number;
+  custom?: boolean;
+  error?: string | null;
+}
+
+async function postSaveFolder(action: 'choose' | 'reset'): Promise<SaveFolderResponse> {
+  try {
+    const res = await fetch(`/api/savefolder/${action}`, { method: 'POST' });
+    if (!res.ok) {
+      try {
+        const data = (await res.json()) as { error?: string };
+        return { ok: false, error: data.error ?? `HTTP ${res.status}` };
+      } catch {
+        return { ok: false, error: `HTTP ${res.status}` };
+      }
+    }
+    return (await res.json()) as SaveFolderResponse;
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+export function chooseSaveFolder(): Promise<SaveFolderResponse> {
+  return postSaveFolder('choose');
+}
+
+export function resetSaveFolder(): Promise<SaveFolderResponse> {
+  return postSaveFolder('reset');
 }
 
 export function subscribeEvents(onEvent: (event: ServerEvent) => void): () => void {

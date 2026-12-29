@@ -3,7 +3,8 @@ import { getOfficialProgress, type CollectionKey } from '../lib/collections';
 import { buildGiftSections, type GiftProfile } from '../lib/giftTastes';
 import { t } from '../lib/i18n';
 import { loadNpcGiftData, type NpcGiftData, type VillagerInfo } from '../lib/npc';
-import { formatGold, formatPlaytime, heartsFromPoints, type FarmerData } from '../lib/save';
+import { isUsableQuestField, loadQuestData, type QuestText } from '../lib/quests';
+import { formatGold, formatPlaytime, heartsFromPoints, type FarmerData, type QuestInfo } from '../lib/save';
 import { loadXnbJson } from '../lib/xnb';
 import { GiftTooltipPortal, type GiftHoverState } from './GiftTip';
 import { Panel } from './Panel';
@@ -114,11 +115,46 @@ export function OverviewPanel({
   );
 }
 
+// 任务标题/描述/目标优先使用当前语言的官方任务文本（Data/Quests.xnb），缺失时回退存档内文本
+function resolveQuestDisplay(quest: QuestInfo, texts: Map<string, QuestText> | null): { title: string; detail: string } {
+  const localized = quest.id ? texts?.get(quest.id) : undefined;
+  const title = (localized && isUsableQuestField(localized.title) ? localized.title : quest.title) || t('未命名任务', 'Untitled Quest');
+  const description = localized && isUsableQuestField(localized.description) ? localized.description : quest.description;
+
+  let objective = localized && isUsableQuestField(localized.objective) ? localized.objective : '';
+  if (!objective) {
+    const progress = /(\d+)\s*\/\s*(\d+)/.exec(quest.objective ?? '');
+    if (progress && localized) {
+      objective = t(
+        `已和 ${progress[1]}/${progress[2]} 的人打过招呼`,
+        `${progress[1]}/${progress[2]} people greeted`,
+      );
+    } else if (quest.objective && !/[\u4e00-\u9fff]/.test(quest.objective)) {
+      objective = quest.objective;
+    }
+  }
+
+  return { title, detail: objective || description };
+}
+
 export function QuestsPanel({ farmer }: { farmer: FarmerData }) {
   const quests = useMemo(
     () => farmer.quests.filter((quest) => !quest.completed),
     [farmer.quests],
   );
+  const [questTexts, setQuestTexts] = useState<Map<string, QuestText> | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void loadQuestData().then((map) => {
+      if (!cancelled) {
+        setQuestTexts(map);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   return (
     <Panel title={t('任务日志', 'Quest Log')} extra={t(`${quests.length} 个未完成`, `${quests.length} active`)}>
@@ -126,22 +162,25 @@ export function QuestsPanel({ farmer }: { farmer: FarmerData }) {
         <p className="empty">{t('当前没有进行中的任务', 'No active quests')}</p>
       ) : (
         <ul className="list scroll">
-          {quests.map((quest, index) => (
-            <li key={`${quest.title}-${index}`} className="list-item">
-              <div className="list-item-main">
-                <span className="list-item-title">{quest.title || t('未命名任务', 'Untitled Quest')}</span>
-                <span className="list-item-sub">{quest.objective || quest.description}</span>
-              </div>
-              <span className="badge">
-                {quest.daily
-                  ? t('每日', 'Daily')
-                  : quest.daysLeft > 0
-                    ? t(`剩 ${quest.daysLeft} 天`, `${quest.daysLeft} days left`)
-                    : t('长期', 'Long-term')}
-              </span>
-              {quest.moneyReward > 0 ? <span className="badge">{quest.moneyReward} g</span> : null}
-            </li>
-          ))}
+          {quests.map((quest, index) => {
+            const display = resolveQuestDisplay(quest, questTexts);
+            return (
+              <li key={`${quest.id}-${index}`} className="list-item">
+                <div className="list-item-main">
+                  <span className="list-item-title">{display.title}</span>
+                  <span className="list-item-sub">{display.detail}</span>
+                </div>
+                <span className="badge">
+                  {quest.daily
+                    ? t('每日', 'Daily')
+                    : quest.daysLeft > 0
+                      ? t(`剩 ${quest.daysLeft} 天`, `${quest.daysLeft} days left`)
+                      : t('长期', 'Long-term')}
+                </span>
+                {quest.moneyReward > 0 ? <span className="badge">{quest.moneyReward} g</span> : null}
+              </li>
+            );
+          })}
         </ul>
       )}
     </Panel>

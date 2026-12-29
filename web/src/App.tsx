@@ -1,5 +1,12 @@
 import { useEffect, useState } from 'react';
-import { fetchWeather, openSaveFolder, type UpdateCheckResponse, type WeatherResponse } from './api/client';
+import {
+  chooseSaveFolder,
+  fetchWeather,
+  openSaveFolder,
+  resetSaveFolder,
+  type UpdateCheckResponse,
+  type WeatherResponse,
+} from './api/client';
 import { BirthdayPanel } from './components/BirthdayPanel';
 import { ChestPanel } from './components/ChestPanel';
 import { CollectionModal } from './components/CollectionModal';
@@ -47,6 +54,8 @@ export default function App() {
   const [weather, setWeather] = useState<WeatherResponse | null>(null);
   const [updateEnabled, setUpdateEnabled] = useState(() => isUpdateCheckEnabled());
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResponse | null>(null);
+  const [folderBusy, setFolderBusy] = useState(false);
+  const [folderFeedback, setFolderFeedback] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
 
   useEffect(() => {
     void initUiTextures().then((result) => {
@@ -79,6 +88,46 @@ export default function App() {
         }
       });
     }
+  };
+
+  const handleChooseSaveFolder = async (): Promise<void> => {
+    if (folderBusy) {
+      return;
+    }
+    setFolderBusy(true);
+    setFolderFeedback(null);
+    const result = await chooseSaveFolder();
+    setFolderBusy(false);
+    if (result.cancelled) {
+      return;
+    }
+    if (!result.ok) {
+      setFolderFeedback({
+        kind: 'error',
+        text: result.error ?? t('选择存档文件夹失败，请重试', 'Failed to select the saves folder. Please try again.'),
+      });
+      return;
+    }
+    setFolderFeedback(null);
+    await refresh();
+  };
+
+  const handleResetSaveFolder = async (): Promise<void> => {
+    if (folderBusy) {
+      return;
+    }
+    setFolderBusy(true);
+    setFolderFeedback(null);
+    const result = await resetSaveFolder();
+    setFolderBusy(false);
+    if (!result.ok) {
+      setFolderFeedback({
+        kind: 'error',
+        text: result.error ?? t('恢复默认存档目录失败', 'Failed to restore the default saves folder.'),
+      });
+      return;
+    }
+    await refresh();
   };
 
   useEffect(() => {
@@ -276,10 +325,36 @@ export default function App() {
           <Panel title={t('没有找到存档', 'No Saves Found')}>
             <p className="empty">
               {t(
-                '未在存档目录中找到任何存档，请确认游戏已保存过进度。',
-                'No saves were found in the save directory. Make sure the game has saved progress.',
+                '未在存档目录中找到任何存档，请确认游戏已保存过进度，或手动选择存档文件夹。',
+                'No saves were found in the save directory. Make sure the game has saved progress, or select your saves folder manually.',
               )}
             </p>
+            {state?.savesRoot ? (
+              <p className="empty-path">
+                {t(`当前存档目录：${state.savesRoot}`, `Current saves folder: ${state.savesRoot}`)}
+              </p>
+            ) : null}
+            <div className="empty-actions">
+              <button
+                type="button"
+                className="btn"
+                onClick={() => void handleChooseSaveFolder()}
+                disabled={folderBusy}
+              >
+                {folderBusy ? t('请选择文件夹…', 'Choose a folder…') : t('手动选择存档文件夹', 'Select Saves Folder')}
+              </button>
+              {state?.customSavesRoot ? (
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => void handleResetSaveFolder()}
+                  disabled={folderBusy}
+                >
+                  {t('恢复默认存档目录', 'Restore Default Folder')}
+                </button>
+              ) : null}
+            </div>
+            {folderFeedback ? <p className={`empty-feedback ${folderFeedback.kind}`}>{folderFeedback.text}</p> : null}
           </Panel>
         ) : null}
 
@@ -453,6 +528,10 @@ export default function App() {
           updateEnabled={updateEnabled}
           onToggleUpdate={handleUpdateToggle}
           onUpdateFound={(info) => setUpdateInfo(info)}
+          currentVersion={state?.currentVersion ?? ''}
+          savesRoot={state?.savesRoot ?? null}
+          customSavesRoot={state?.customSavesRoot ?? false}
+          onSaveFolderChanged={() => void refresh()}
           onClose={() => setShowSettings(false)}
         />
       ) : null}

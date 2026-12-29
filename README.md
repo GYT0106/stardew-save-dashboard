@@ -14,14 +14,14 @@ Download the latest `StardewSaveDashboard.exe` from [Releases](https://github.co
 
 ## 功能 / Features
 
-- 自动识别并切换存档，存档保存后自动刷新 / Auto-detect and switch saves, refreshes when saves change
+- 自动识别并切换存档，未检测到时可手动选择存档文件夹；存档保存后自动刷新 / Auto-detect and switch saves, select a saves folder manually if none found, refreshes when saves change
 - 角色形象、物品栏、农场概览与当日/次日天气 / Character preview, inventory, farm overview, today's & tomorrow's weather
 - 箱子搜索（支持逗号分隔多关键词）、地图定位与物品详情 / Chest search (comma-separated keywords), map view and item tooltips
 - 收集与进度详情，包含 WIKI 的种植时间、获取方式、加工信息等 / Collection details with wiki data such as growth time, source and processing
 - 村民好感、生日提醒、礼物偏好与日程检索 / Friendships, birthdays, gift preferences and schedules
 - 存档编辑（金币/最爱/外观），自动备份原存档 / Save editing (money/favorite/appearance) with automatic backups
 - 适配原版与模组物品、头像、村民 / Supports vanilla and modded items, portraits and NPCs
-- 每天首次启动自动检查更新，设置中可开关或手动检查；支持忽略版本或一键下载并自动替换，记忆窗口大小与位置 / Daily update check (toggle or manual check in Settings), ignore version or one-click auto-replace update, remembers window size and position
+- 每天首次启动自动检查更新，设置中可开关、手动检查并查看当前版本号；更新弹窗展示本次更新内容，支持忽略版本或一键下载并自动替换；记忆窗口大小与位置 / Daily update check (toggle or manual check in Settings, current version shown), release notes shown in the update dialog, ignore version or one-click auto-replace update, remembers window size and position
 
 ## 截图 / Screenshots
 

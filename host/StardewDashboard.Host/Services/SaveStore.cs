@@ -6,31 +6,75 @@ namespace StardewDashboard.Services;
 
 public sealed class SaveStore : IDisposable
 {
-    private readonly FileSystemWatcher? _watcher;
     private readonly object _gate = new();
+    private readonly string _defaultRoot;
+    private FileSystemWatcher? _watcher;
     private Timer? _debounce;
     private long _revision;
 
     public SaveStore()
     {
         var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-        var savesRoot = Path.Combine(appData, "StardewValley", "Saves");
+        _defaultRoot = Path.Combine(appData, "StardewValley", "Saves");
         var backupsRoot = Path.Combine(appData, "StardewValley", "Backed_Up_Saves");
-
-        if (Directory.Exists(savesRoot))
-        {
-            SavesRoot = savesRoot;
-        }
 
         if (Directory.Exists(backupsRoot))
         {
             BackupsRoot = backupsRoot;
         }
 
-        if (SavesRoot is null)
+        // 优先使用用户手动指定的存档根目录，否则使用默认存档目录
+        var custom = AppSettingsStore.Load().SavesRoot;
+        if (!string.IsNullOrWhiteSpace(custom) && Directory.Exists(custom))
         {
+            ApplyRoot(custom, custom: true);
+        }
+        else if (Directory.Exists(_defaultRoot))
+        {
+            ApplyRoot(_defaultRoot, custom: false);
+        }
+    }
+
+    public string? SavesRoot { get; private set; }
+
+    public string? BackupsRoot { get; }
+
+    public bool IsCustomRoot { get; private set; }
+
+    public long Revision => Interlocked.Read(ref _revision);
+
+    public event Action? Changed;
+
+    // 切换存档根目录（自定义或恢复默认），重新建立文件监听并通知前端刷新
+    public void SetRoot(string? root, bool custom)
+    {
+        lock (_gate)
+        {
+            ApplyRoot(root, custom);
+        }
+
+        NotifyChanged();
+    }
+
+    public void ResetToDefault()
+    {
+        SetRoot(Directory.Exists(_defaultRoot) ? _defaultRoot : null, false);
+    }
+
+    private void ApplyRoot(string? root, bool custom)
+    {
+        _watcher?.Dispose();
+        _watcher = null;
+
+        if (string.IsNullOrWhiteSpace(root) || !Directory.Exists(root))
+        {
+            SavesRoot = null;
+            IsCustomRoot = false;
             return;
         }
+
+        SavesRoot = Path.GetFullPath(root);
+        IsCustomRoot = custom;
 
         try
         {
@@ -51,14 +95,6 @@ public sealed class SaveStore : IDisposable
             _watcher = null;
         }
     }
-
-    public string? SavesRoot { get; }
-
-    public string? BackupsRoot { get; }
-
-    public long Revision => Interlocked.Read(ref _revision);
-
-    public event Action? Changed;
 
     public List<SaveDto> List()
     {

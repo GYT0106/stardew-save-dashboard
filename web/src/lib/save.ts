@@ -61,6 +61,7 @@ export interface FriendshipInfo {
 }
 
 export interface QuestInfo {
+  id: string;
   title: string;
   description: string;
   objective: string;
@@ -210,6 +211,7 @@ function parseQuests(node: Node): QuestInfo[] {
   return asArray(record.Quest as Node).map((quest) => {
     const item = asRecord(quest as Node) ?? {};
     return {
+      id: text(item.id as Node),
       title: text((item._questTitle ?? item.questTitle) as Node),
       description: text((item._questDescription ?? item.questDescription) as Node),
       objective: text(item._currentObjective as Node),

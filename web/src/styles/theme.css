@@ -701,6 +701,36 @@ select {
   border: 2px dashed rgba(122, 83, 48, 0.35);
 }
 
+.empty-path {
+  margin: 10px 0 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--ink-soft);
+  word-break: break-all;
+}
+
+.empty-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.empty-feedback {
+  margin: 10px 0 0;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.empty-feedback.ok {
+  color: #2f6b1f;
+}
+
+.empty-feedback.error {
+  color: #a33a24;
+}
+
 /* ---------- 存档切换 ---------- */
 
 .switcher {
@@ -1003,10 +1033,52 @@ select {
   border-top: 2px dashed rgba(122, 83, 48, 0.45);
   max-height: 220px;
   overflow-y: auto;
-  white-space: pre-wrap;
-  font-family: inherit;
   font-size: 13px;
   color: var(--ink-soft);
+}
+
+.update-notes-title {
+  display: block;
+  font-size: 14px;
+  color: var(--ink);
+  margin-bottom: 6px;
+}
+
+.update-notes-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.update-notes-heading {
+  margin: 6px 0 2px;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.update-notes-heading:first-child {
+  margin-top: 0;
+}
+
+.update-notes-item {
+  display: flex;
+  gap: 6px;
+  line-height: 1.5;
+}
+
+.update-notes-bullet {
+  flex: none;
+  color: var(--wood);
+}
+
+.update-notes-text {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.update-notes-empty {
+  margin: 0;
+  color: var(--ink-faint);
 }
 
 .update-status {
@@ -1083,6 +1155,26 @@ select {
   gap: 12px;
   padding-top: 10px;
   border-top: 2px dashed rgba(122, 83, 48, 0.4);
+}
+
+.settings-folder {
+  padding-top: 10px;
+  border-top: 2px dashed rgba(122, 83, 48, 0.4);
+}
+
+.settings-path {
+  word-break: break-all;
+}
+
+.settings-actions {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+
+.settings-version {
+  font-size: 14px;
+  color: #7a3f12;
 }
 
 .settings-link {

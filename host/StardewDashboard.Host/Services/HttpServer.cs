@@ -269,6 +269,10 @@ public sealed class HttpServer : IDisposable
                 await HandleOpenUrlAsync(request, response).ConfigureAwait(false);
                 return false;
 
+            case "savefolder":
+                await HandleSaveFolderAsync(segments, request, response).ConfigureAwait(false);
+                return false;
+
             default:
                 await WriteErrorAsync(response, 404, "unknown api").ConfigureAwait(false);
                 return false;
@@ -289,6 +293,8 @@ public sealed class HttpServer : IDisposable
                 HasAssets = _game is not null,
             },
             SavesRoot = _saves.SavesRoot,
+            CustomSavesRoot = _saves.IsCustomRoot,
+            CurrentVersion = UpdateService.CurrentVersion,
             BackupsRoot = _saves.BackupsRoot,
             Saves = _saves.List(),
             Revision = _saves.Revision,
@@ -889,6 +895,124 @@ public sealed class HttpServer : IDisposable
         }
 
         await WriteJsonAsync(response, new { ok = true }).ConfigureAwait(false);
+    }
+
+    private async Task HandleSaveFolderAsync(string[] segments, HttpListenerRequest request, HttpListenerResponse response)
+    {
+        if (!string.Equals(request.HttpMethod, "POST", StringComparison.OrdinalIgnoreCase))
+        {
+            await WriteErrorAsync(response, 405, UiText.T("仅支持 POST", "POST only")).ConfigureAwait(false);
+            return;
+        }
+
+        var action = segments.Length >= 3 ? segments[2].ToLowerInvariant() : string.Empty;
+        if (action == "reset")
+        {
+            AppSettingsStore.Save(new AppSettings());
+            _saves.ResetToDefault();
+            await WriteJsonAsync(response, new
+            {
+                ok = true,
+                root = _saves.SavesRoot,
+                count = _saves.List().Count,
+                custom = false,
+            }).ConfigureAwait(false);
+            return;
+        }
+
+        if (action != "choose")
+        {
+            await WriteErrorAsync(response, 404, "unknown action").ConfigureAwait(false);
+            return;
+        }
+
+        string? selected;
+        try
+        {
+            selected = FolderPicker.Pick(UiText.T("选择存档文件夹", "Select Saves Folder"));
+        }
+        catch (Exception ex)
+        {
+            await WriteErrorAsync(response, 500, ex.Message).ConfigureAwait(false);
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(selected))
+        {
+            await WriteJsonAsync(response, new { ok = false, cancelled = true }).ConfigureAwait(false);
+            return;
+        }
+
+        var root = ResolveSavesRoot(selected);
+        if (root is null)
+        {
+            await WriteErrorAsync(response, 400, UiText.T(
+                "所选文件夹中没有找到存档，请选择包含存档文件夹（内含 SaveGameInfo）的目录",
+                "No saves were found in the selected folder. Choose a folder that contains save folders (folders with SaveGameInfo).")).ConfigureAwait(false);
+            return;
+        }
+
+        AppSettingsStore.Save(new AppSettings { SavesRoot = root });
+        _saves.SetRoot(root, custom: true);
+        await WriteJsonAsync(response, new
+        {
+            ok = true,
+            root,
+            count = _saves.List().Count,
+            custom = true,
+        }).ConfigureAwait(false);
+    }
+
+    // 把用户选择的文件夹解析为存档根目录：支持选中存档根、单个存档目录，或 StardewValley 目录
+    private static string? ResolveSavesRoot(string selected)
+    {
+        string full;
+        try
+        {
+            full = Path.GetFullPath(selected);
+        }
+        catch
+        {
+            return null;
+        }
+
+        if (!Directory.Exists(full))
+        {
+            return null;
+        }
+
+        if (IsSaveFolder(full))
+        {
+            var parent = Directory.GetParent(full)?.FullName;
+            return parent is not null && Directory.Exists(parent) ? parent : null;
+        }
+
+        if (HasSaveFolders(full))
+        {
+            return full;
+        }
+
+        var nested = Path.Combine(full, "Saves");
+        if (Directory.Exists(nested) && HasSaveFolders(nested))
+        {
+            return nested;
+        }
+
+        return null;
+    }
+
+    private static bool IsSaveFolder(string dir) => File.Exists(Path.Combine(dir, "SaveGameInfo"));
+
+    private static bool HasSaveFolders(string dir)
+    {
+        try
+        {
+            return Directory.GetDirectories(dir).Any(IsSaveFolder);
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     private async Task HandleEventsAsync(HttpListenerResponse response, CancellationToken token)

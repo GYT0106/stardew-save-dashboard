@@ -24,6 +24,8 @@ public sealed class StateDto
 {
     public GameDto Game { get; set; } = new();
     public string? SavesRoot { get; set; }
+    public bool CustomSavesRoot { get; set; }
+    public string CurrentVersion { get; set; } = string.Empty;
     public string? BackupsRoot { get; set; }
     public List<SaveDto> Saves { get; set; } = new();
     public long Revision { get; set; }

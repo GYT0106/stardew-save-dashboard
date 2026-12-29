@@ -38,10 +38,11 @@ interface ModalShellProps {
   title: string;
   subtitle?: string;
   onClose: () => void;
+  hideClose?: boolean;
   children: ReactNode;
 }
 
-export function ModalShell({ title, subtitle, onClose, children }: ModalShellProps) {
+export function ModalShell({ title, subtitle, onClose, hideClose = false, children }: ModalShellProps) {
   useEffect(() => {
     const handler = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') {
@@ -60,9 +61,11 @@ export function ModalShell({ title, subtitle, onClose, children }: ModalShellPro
             <h3 className="modal-title">{title}</h3>
             {subtitle ? <span className="modal-sub">{subtitle}</span> : null}
           </div>
-          <button type="button" className="btn small" onClick={onClose}>
-            {t('关闭', 'Close')}
-          </button>
+          {hideClose ? null : (
+            <button type="button" className="btn small" onClick={onClose}>
+              {t('关闭', 'Close')}
+            </button>
+          )}
         </div>
         {children}
       </div>
